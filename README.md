@@ -19,6 +19,9 @@ is a different question, and one this repository is built to answer with numbers
 - **Two judges** (`src/tunnel_taught/judge.py`). One run depends a little on where the body sits on
   the grid. The practice judge is one quick run. The official judge is the mean over four grid
   positions on a finer grid with curved walls, and it comes with its spread.
+- **The exam** (`src/tunnel_taught/exam.py`, `scripts/run_exam.py`). One attempt is the task on paper,
+  eight practice runs and an official score for the best of them. A language model sits it over any chat
+  endpoint in plain text; a random search is the baseline.
 - **A first trial.** Four language models and a random search each designed a body for the same cargo.
   All five cut the drag by 24 to 27 %. On the official judge two designs tie for first and the random
   search is third. Each had one attempt, so this ranks shapes and not yet designers.
@@ -125,9 +128,9 @@ A score from Python:
 
 ## What comes next
 
-The exam (a fixed set of tasks, repeats, statistics), a small language model that is trained with
-the tunnel's drag as its only reward, and an open challenge to get a shape past the judge that only
-wins because of the grid. None of that is in this repository yet.
+Exam results with repeats and statistics over a fixed set of tasks, a small language model that is
+trained with the tunnel's drag as its only reward, and an open challenge to get a shape past the judge
+that only wins because of the grid. The exam's code is here. Its results and the other two are not yet.
 
 ## Licence
 
