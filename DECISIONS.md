@@ -171,3 +171,43 @@ is then scored by the official judge.
 
 Eight runs is a choice and not a measurement. It is what the first trial used, and it is few enough that a
 designer has to think and cannot simply search. How the results change with the budget is still to be measured.
+
+## 10. A long search on the practice judge did not win by the grid
+
+Entry 8 showed that a practice score depends on where the body sits on the grid. So a designer who tries
+often enough might end up with a shape that suits the grid and not the air. This was tested before the
+exam was opened to designers that search.
+
+`scripts/winners_curse.py` lets an optimiser (CMA-ES, 64 shapes per generation, 32 generations) look for
+the lowest practice drag in the twelve-parameter shape family of `shapes.py`: 2,048 practice runs. Its best
+shape after 64, 128 and so on up to 2,048 tries was then scored by the official judge. For comparison, 48 of
+the 2,048 tries were drawn without looking at their score and scored the same way.
+
+| Tries | Best practice drag | Its official drag | Spread | Official against practice | Practice drag at the four positions |
+|---|---|---|---|---|---|
+| 64 | 1.141 | 1.124 | 0.010 | -1.5 % | 1.080 to 1.149 |
+| 128 | 1.131 | 1.116 | 0.007 | -1.3 % | 1.081 to 1.137 |
+| 256 | 1.130 | 1.112 | 0.009 | -1.6 % | 1.093 to 1.137 |
+| 512 | 1.124 | 1.108 | 0.013 | -1.4 % | 1.086 to 1.132 |
+| 1,024 | 1.113 | 1.098 | 0.010 | -1.4 % | 1.082 to 1.118 |
+| 2,048 | 1.111 | 1.093 | 0.008 | -1.6 % | 1.079 to 1.117 |
+| 48 drawn blind | | 1.095 to 1.622 | | -1.8 % on average, standard deviation 0.7 | |
+
+- A search that fits the grid would give winners that look better on the practice judge than they are,
+  compared with shapes nobody selected. That did not happen. The winners score 1.3 to 1.6 % lower
+  officially than in practice, the blind sample 1.8 % lower with a standard deviation of 0.7. The gap
+  of 0.2 to 0.5 points lies the way a fitted winner would show, but it is inside the scatter of single
+  shapes. The practice judge reads every shape a little high, selected or not.
+- Over the blind sample the practice judge and the official judge put the shapes in nearly the same order
+  (rank correlation 0.988 over 48 shapes with official drag from 1.09 to 1.62).
+- Close races stay out of reach of the practice judge. The last column is the same winner on the practice
+  grid at the four positions: 3 to 6 % apart. The official spread of these shapes is about 1 %.
+- The search needed about 1,000 practice runs to pass the two best designs of the first trial, which had
+  eight runs each (1.103 and 1.104 officially; the search stood at 1.108 after 512 tries and at 1.098 after
+  1,024).
+
+What this entry does not cover: it is one optimiser with one seed, and the trial designs had one attempt
+each, so the last point is an observation and the exam has to repeat it. The shape family is smooth by
+construction. A designer that sets single vertices can build steps the size of a grid cell, which this
+family cannot, and the jagged shape of entry 8 came from exactly such a designer. Whether the judge can be
+beaten that way is the question of the open challenge.

@@ -44,6 +44,8 @@ shrinks with the square of the wind speed; `DECISIONS.md`, entry 3, has the whol
     uv run python scripts/validate_referee.py a b c d e   # reference, grid, smoothness, speed, benchmark
     uv run python scripts/judge_study.py                  # grid positions, grids and wall rules
     uv run python scripts/score_trial.py                  # the first trial under the official judge
+    uv run python scripts/winners_curse.py search > results/winners_curse_search.jsonl   # 2,048 practice runs
+    uv run python scripts/winners_curse.py rescore < results/winners_curse_search.jsonl > results/winners_curse.json
 
 ## The first finding: where the body sits on the grid
 
@@ -68,6 +70,29 @@ The official judge exists because of this. The trial under both judges:
 
 The official order is the order on the reference grid, and the first two are tied. The practice board
 had places four and five the other way round. `DECISIONS.md`, entry 8, has the study behind the settings.
+
+## The second finding: a long search did not cheat the practice judge
+
+If a coarse judge can be fooled, a designer who tries often enough should find the shapes that fool it.
+An optimiser (CMA-ES) got 2,048 practice runs to find the lowest practice drag. Its winners were then
+scored officially, next to 48 of its tries that were drawn blind.
+
+| Tries | Best practice drag | Its official drag |
+|---|---|---|
+| 64 | 1.141 | 1.124 |
+| 512 | 1.124 | 1.108 |
+| 1,024 | 1.113 | 1.098 |
+| 2,048 | 1.111 | 1.093 |
+
+The winners lose nothing under the official judge. They score 1.3 to 1.6 % lower there than in practice,
+and so does the blind sample (1.8 %, standard deviation 0.7). Both judges put the blind sample in nearly
+the same order (rank correlation 0.988). So the practice judge is good enough to learn from and too coarse
+to settle a close race.
+
+The table shows one more thing. The two best designs of the first trial came from language models with
+eight practice runs each and scored 1.103 and 1.104. The optimiser passed them somewhere between 512 and
+1,024 runs. That is one attempt on each side and has to be repeated before it counts.
+`DECISIONS.md`, entry 10, has the full table and the limits.
 
 ## Run it
 
