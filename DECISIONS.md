@@ -151,3 +151,23 @@ holds. Every designer had a single attempt, so this ranks six shapes and says no
 
 What this entry does not cover: the reference at 48 cells still carries the compressibility error of entry 3
 and the effect of the neighbouring tunnels. Both act on every shape. Six shapes are also a small sample.
+
+## 9. The exam: eight practice runs, the best one is scored officially
+
+One attempt (`src/tunnel_taught/exam.py`): the designer reads the paper, answers with an outline, is told
+the practice drag and answers again, until eight runs are used. Its outline with the lowest practice drag
+is then scored by the official judge.
+
+- Every kind of designer goes through the same function with the same paper: language models, optimisers,
+  people. Nobody gets more runs or more information.
+- An answer that cannot be read or that breaks a rule costs no run. The judge refuses such an outline
+  before the tunnel starts, and a slip in the format should not count like a bad design. To keep an attempt
+  finite there are at most twice as many answers as runs.
+- The designer does not pick its final outline; the best practice run counts. The first trial worked that
+  way, and it puts the weakness of the practice judge on the table: whatever a designer gains by fitting
+  the coarse grid, the official score takes away again (entry 8).
+- Language models answer in plain text and the exam reads the outline out of the reply. No tool-calling
+  interface is needed, so any model behind a chat endpoint can sit the exam, including small ones.
+
+Eight runs is a choice and not a measurement. It is what the first trial used, and it is few enough that a
+designer has to think and cannot simply search. How the results change with the budget is still to be measured.
