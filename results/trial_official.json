@@ -1,0 +1,86 @@
+{
+ "judge": {
+  "cells": 24,
+  "walls": "curved",
+  "positions": [
+   [
+    0.0,
+    0.0
+   ],
+   [
+    0.5,
+    0.5
+   ],
+   [
+    0.25,
+    0.75
+   ],
+   [
+    0.75,
+    0.25
+   ]
+  ]
+ },
+ "entries": {
+  "cargo": {
+   "drag": 1.5188,
+   "spread": 0.0213,
+   "drag_by_position": [
+    1.5232,
+    1.5056,
+    1.5268,
+    1.5194
+   ]
+  },
+  "designer-fable": {
+   "drag": 1.1031,
+   "spread": 0.0063,
+   "drag_by_position": [
+    1.1033,
+    1.1002,
+    1.1024,
+    1.1065
+   ]
+  },
+  "designer-opus": {
+   "drag": 1.1511,
+   "spread": 0.0083,
+   "drag_by_position": [
+    1.1549,
+    1.1467,
+    1.151,
+    1.1519
+   ]
+  },
+  "designer-sonnet": {
+   "drag": 1.1039,
+   "spread": 0.0082,
+   "drag_by_position": [
+    1.1033,
+    1.1025,
+    1.1009,
+    1.1091
+   ]
+  },
+  "designer-haiku": {
+   "drag": 1.1605,
+   "spread": 0.0048,
+   "drag_by_position": [
+    1.1616,
+    1.1593,
+    1.163,
+    1.1581
+   ]
+  },
+  "random-search": {
+   "drag": 1.1323,
+   "spread": 0.0146,
+   "drag_by_position": [
+    1.1261,
+    1.1337,
+    1.1407,
+    1.1286
+   ]
+  }
+ }
+}
