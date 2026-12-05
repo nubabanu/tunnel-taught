@@ -21,18 +21,25 @@ from tunnel_taught import designers, exam, tasks  # noqa: E402
 from tunnel_taught.tasks import Task  # noqa: E402
 
 wp.config.log_level = wp.LOG_WARNING
-GEMINI = ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "GEMINI_API_KEY")
-COHERE = ("https://api.cohere.ai/compatibility/v1/chat/completions", "COHERE_API_KEY")
-NVIDIA = ("https://integrate.api.nvidia.com/v1/chat/completions", "NVIDIA_API_KEY")
-HUGGING_FACE = ("https://router.huggingface.co/v1/chat/completions", "HF_TOKEN")
+# Endpoint: address, name of its key in the environment, answer length to ask for (None: the endpoint's own).
+GEMINI = ("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", "GEMINI_API_KEY", None)
+COHERE = ("https://api.cohere.ai/compatibility/v1/chat/completions", "COHERE_API_KEY", None)
+NVIDIA = ("https://integrate.api.nvidia.com/v1/chat/completions", "NVIDIA_API_KEY", None)
+HUGGING_FACE = ("https://router.huggingface.co/v1/chat/completions", "HF_TOKEN", None)
+# Workers AI stops an answer after 256 tokens unless a length is asked for.
+CLOUDFLARE = ("https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions", "CLOUDFLARE_AI_TOKEN",
+              4096)
 # Name on the board: endpoint and the model's name there. Only models that answered the paper within two
 # minutes on a free allowance are listed.
 HOSTED = {
     "gemini-3.8-flash": (GEMINI, "gemini-3.8-flash"),
     "command-a-plus": (COHERE, "command-a-plus-05-2026"),
     "nemotron-3-ultra": (NVIDIA, "nvidia/nemotron-3-ultra-550b-a55b"),
-    "gpt-oss-120b": (HUGGING_FACE, "openai/gpt-oss-120b"),
     "deepseek-v4-pro": (HUGGING_FACE, "deepseek-ai/DeepSeek-V4-Pro"),
+    "gpt-oss-120b": (CLOUDFLARE, "@cf/openai/gpt-oss-120b"),
+    "llama-4-scout": (CLOUDFLARE, "@cf/meta/llama-4-scout-17b-16e-instruct"),
+    "llama-3.3-70b": (CLOUDFLARE, "@cf/meta/llama-3.3-70b-instruct-fp8-fast"),
+    "mistral-small-3.1": (CLOUDFLARE, "@cf/mistralai/mistral-small-3.1-24b-instruct"),
 }
 
 
@@ -45,8 +52,9 @@ def exam_tasks(count: int) -> list[Task]:
 def designer(name: str, attempt: int) -> exam.Designer:
     if name == "random-search":
         return designers.random_search(seed=attempt)
-    (url, key), model = HOSTED[name]
-    return designers.chat_model(url, model, os.environ[key])
+    (url, key, length), model = HOSTED[name]
+    url = url.format(account=os.environ.get("CLOUDFLARE_ACCOUNT_ID", ""))
+    return designers.chat_model(url, model, os.environ[key], max_tokens=length)
 
 
 if __name__ == "__main__":

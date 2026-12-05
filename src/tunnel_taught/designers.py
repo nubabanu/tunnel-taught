@@ -26,9 +26,10 @@ def random_search(seed: int) -> Designer:
     return designer
 
 
-def chat_model(url: str, model: str, key: str, timeout: float = 300.0) -> Designer:
+def chat_model(url: str, model: str, key: str, timeout: float = 300.0, max_tokens: int | None = None) -> Designer:
     """A language model behind an OpenAI-style chat endpoint. The model sees the paper, then its own
-    answers and the exam's feedback in turn, and nothing else."""
+    answers and the exam's feedback in turn, and nothing else. max_tokens is only sent when given: some
+    endpoints cut an answer short by default, others refuse a length above their own limit."""
 
     def designer(task: Task, paper: str, turns: list[Turn]) -> str:
         messages = [{"role": "user", "content": paper}]
@@ -36,7 +37,8 @@ def chat_model(url: str, model: str, key: str, timeout: float = 300.0) -> Design
             # Some endpoints refuse an empty assistant message.
             messages.append({"role": "assistant", "content": turn.reply or "(no answer)"})
             messages.append({"role": "user", "content": turn.feedback})
-        body = json.dumps({"model": model, "messages": messages}).encode()
+        length = {"max_tokens": max_tokens} if max_tokens else {}
+        body = json.dumps({"model": model, "messages": messages, **length}).encode()
         headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
         request = urllib.request.Request(url, body, headers)
         for attempt in range(RETRIES):

@@ -67,8 +67,12 @@ def test_a_chat_model_is_sent_the_paper_and_the_turns_in_order(monkeypatch):
     model = designers.chat_model("https://example.test/v1/chat/completions", "some-model", "secret")
     reply = model(Task(), "PAPER", [turn])
     assert tasks.read_answer(reply) == KITE and sent["model"] == "some-model" and sent["key"] == "Bearer secret"
+    assert "max_tokens" not in sent
     assert sent["messages"] == [{"role": "user", "content": "PAPER"}, {"role": "assistant", "content": "(no answer)"},
                                 {"role": "user", "content": "No outline found."}]
+    limited = designers.chat_model("https://example.test/v1/chat/completions", "some-model", "secret", max_tokens=900)
+    limited(Task(), "PAPER", [])
+    assert sent["max_tokens"] == 900
 
 
 def test_a_chat_model_tries_again_when_the_endpoint_is_busy_or_the_line_drops(monkeypatch):
