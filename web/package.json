@@ -1,0 +1,22 @@
+{
+  "name": "tunnel-taught-web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A wind tunnel in the browser: draw a shape around the cargo and measure its drag.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "test": "vitest run --project fast",
+    "test:slow": "vitest run --project slow",
+    "trial-data": "node scripts/trial-data.mjs ../results/trial_runs ../results/trial_official.json"
+  },
+  "devDependencies": {
+    "@types/web": "^0.0.368",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

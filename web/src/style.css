@@ -1,0 +1,30 @@
+:root { --paper: #f3f0e8; --ink: #17181a; --soft: #6b6a66; --rule: #cfcabd; --you: #b4380b; --cold: #1f4e9c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 ui-sans-serif, "Segoe UI", Helvetica, Arial, sans-serif; }
+main { max-width: 1000px; margin: 0 auto; padding: 22px 20px 40px; }
+h1 { font: 600 30px/1.1 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; margin: 0 0 6px; letter-spacing: -0.01em; }
+.lede { margin: 0 0 14px; max-width: 62ch; color: #2c2d30; }
+.stage { position: relative; border: 1px solid var(--ink); background: #fff; }
+canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: crosshair; }
+#view { position: relative; }
+#flow { position: absolute; left: 0; top: 0; pointer-events: none; }
+#flow[hidden] { display: none; }
+.bar { height: 3px; background: var(--rule); }
+.bar i { display: block; height: 100%; width: 0; background: var(--ink); }
+.row { display: grid; grid-template-columns: 1fr 1.15fr; gap: 26px; margin-top: 16px; }
+@media (max-width: 760px) { .row { grid-template-columns: 1fr; } }
+.label { font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); margin: 0 0 4px; }
+.num { font: 600 44px/1 ui-monospace, "Cascadia Mono", Consolas, monospace; font-variant-numeric: tabular-nums; color: var(--you); }
+.sub { margin: 6px 0 12px; min-height: 1.45em; }
+button { font: inherit; color: var(--ink); background: transparent; border: 1px solid var(--ink); padding: 5px 11px; cursor: pointer; }
+button:hover { background: var(--ink); color: var(--paper); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th { text-align: left; font-weight: 400; font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--soft); padding: 0 0 4px; border-bottom: 1px solid var(--ink); }
+td { padding: 5px 0; border-bottom: 1px solid var(--rule); vertical-align: baseline; }
+td.d, th.d { text-align: right; padding-right: 14px; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; }
+td.g { color: var(--soft); text-align: right; padding-right: 14px; }
+tr.you td { color: var(--you); font-weight: 600; }
+td button { padding: 1px 8px; font-size: 13px; }
+.note { margin-top: 22px; padding-top: 10px; border-top: 1px solid var(--rule); color: var(--soft); font-size: 13px; max-width: 78ch; }

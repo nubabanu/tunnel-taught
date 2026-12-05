@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wrap the cargo</title>
+    <link rel="stylesheet" href="/src/style.css">
+  </head>
+  <body>
+    <main>
+      <h1>Wrap the cargo. Least drag wins.</h1>
+      <p class="lede">The round cargo has to go through the wind tunnel. Draw one closed outline around it and the tunnel measures the drag of what you built. Below are the shapes that AI models came up with, each with eight tunnel runs.</p>
+
+      <div class="stage">
+        <canvas id="flow" width="1200" height="600" hidden></canvas>
+        <canvas id="view" width="1200" height="600" aria-label="Wind tunnel. Draw a closed outline inside the dashed box."></canvas>
+        <div class="bar"><i id="prog"></i></div>
+      </div>
+
+      <div class="row">
+        <section>
+          <p class="label" id="who">Bare cargo</p>
+          <div class="num" id="drag">–</div>
+          <p class="sub" id="status">starting the tunnel</p>
+          <div class="tools">
+            <button id="clear">Bare cargo</button>
+            <button id="again">Run again</button>
+            <button id="mode" aria-pressed="false">Show speed</button>
+          </div>
+        </section>
+        <section>
+          <table>
+            <thead><tr><th>Designer</th><th class="d">Here</th><th class="d">Official</th><th class="d">vs cargo</th><th></th></tr></thead>
+            <tbody id="board"></tbody>
+          </table>
+        </section>
+      </div>
+
+      <p class="note" id="note"></p>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,180 @@
+// 2D lattice Boltzmann tunnel in plain numbers (D2Q9, two relaxation times, halfway bounce-back,
+// Zou-He inlet and outlet, periodic top and bottom). Same settings and same order of steps as the
+// Python referee that scored the trial, so a shape gets the same drag here.
+import { latticeOf, rasterise } from "./lattice.ts";
+import { scoreRun } from "./score.ts";
+import type { Health, Outline, Score, Tunnel, TunnelConfig } from "./types.ts";
+
+export interface CpuTunnel extends Tunnel {
+  /** Grid size in cells, along the wind and across it. */
+  readonly nx: number;
+  readonly ny: number;
+  /** 1 where a cell is solid. Cell (i, j) sits at index i * ny + j. */
+  readonly solid: Uint8Array;
+  /** One lattice step. False once the numbers have blown up. */
+  step(): boolean;
+  /** Writes the velocity of every cell, indexed like `solid`. */
+  velocity(ux: Float64Array, uy: Float64Array): void;
+  /** Total mass of the fluid cells. */
+  mass(): number;
+}
+
+// Lattice weights: the resting population, the four axis directions, the four diagonals.
+const W0 = 4 / 9, W1 = 1 / 9, W5 = 1 / 36;
+
+// Milliseconds of solver work per animation frame. Once the measurement is over the flow only
+// has to keep moving on screen, so it gets less.
+const FRAME_BUDGET_MEASURING = 13, FRAME_BUDGET_IDLE = 4;
+
+export function makeCpuTunnel(config: TunnelConfig): CpuTunnel {
+  const { nx, ny, omegaEven, omegaOdd, forceToCoefficient } = latticeOf(config);
+  const cells = nx * ny, U = config.u;
+  const steps = Math.floor(config.flowThroughs * nx / U);
+
+  // Populations by direction: 0 rest, 1 east, 2 north, 3 west, 4 south, 5 NE, 6 NW, 7 SW, 8 SE.
+  // f holds the state, g the state after collision. One array per direction keeps the inner loops fast.
+  const field = () => new Float64Array(cells);
+  const f0 = field(), f1 = field(), f2 = field(), f3 = field(), f4 = field(), f5 = field(), f6 = field(), f7 = field(), f8 = field();
+  const g0 = field(), g1 = field(), g2 = field(), g3 = field(), g4 = field(), g5 = field(), g6 = field(), g7 = field(), g8 = field();
+  const solid = new Uint8Array(cells);
+  const drag = new Float64Array(steps), lift = new Float64Array(steps);
+  let t = 0, blownUp = false;
+
+  function setShape(outline: Outline | null): void {
+    rasterise(config, outline, solid, (i, j) => i * ny + j);
+    reset();
+  }
+
+  // Uniform wind with a slight sideways ripple, so that vortex shedding starts without waiting for round-off.
+  function reset(): void {
+    t = 0;
+    blownUp = false;
+    for (let i = 0; i < nx; i++) {
+      const uy = 0.01 * U * Math.sin(4 * Math.PI * (i + 0.5) / nx);
+      const base = 1 - 1.5 * (U * U + uy * uy);
+      const equilibrium = (cx: number, cy: number, w: number) => {
+        const cu = 3 * (cx * U + cy * uy);
+        return w * (base + cu + 0.5 * cu * cu);
+      };
+      const e0 = equilibrium(0, 0, W0);
+      const e1 = equilibrium(1, 0, W1), e2 = equilibrium(0, 1, W1), e3 = equilibrium(-1, 0, W1), e4 = equilibrium(0, -1, W1);
+      const e5 = equilibrium(1, 1, W5), e6 = equilibrium(-1, 1, W5), e7 = equilibrium(-1, -1, W5), e8 = equilibrium(1, -1, W5);
+      for (let j = 0; j < ny; j++) {
+        const k = i * ny + j;
+        f0[k] = g0[k] = e0;
+        f1[k] = g1[k] = e1; f2[k] = g2[k] = e2; f3[k] = g3[k] = e3; f4[k] = g4[k] = e4;
+        f5[k] = g5[k] = e5; f6[k] = g6[k] = e6; f7[k] = g7[k] = e7; f8[k] = g8[k] = e8;
+      }
+    }
+  }
+
+  function step(): boolean {
+    // Collide. The even and odd parts of each opposite pair relax at different rates.
+    for (let k = 0; k < cells; k++) {
+      if (solid[k]) continue;
+      const a0 = f0[k], a1 = f1[k], a2 = f2[k], a3 = f3[k], a4 = f4[k], a5 = f5[k], a6 = f6[k], a7 = f7[k], a8 = f8[k];
+      const rho = a0 + a1 + a2 + a3 + a4 + a5 + a6 + a7 + a8;
+      const ux = (a1 - a3 + a5 - a6 - a7 + a8) / rho, uy = (a2 - a4 + a5 + a6 - a7 - a8) / rho;
+      const usq = 1.5 * (ux * ux + uy * uy);
+      g0[k] = a0 - omegaEven * (a0 - W0 * rho * (1 - usq));
+      let cu = 3 * ux, even = W1 * rho * (1 + 0.5 * cu * cu - usq), odd = W1 * rho * cu;
+      let dEven = omegaEven * (0.5 * (a1 + a3) - even), dOdd = omegaOdd * (0.5 * (a1 - a3) - odd);
+      g1[k] = a1 - dEven - dOdd; g3[k] = a3 - dEven + dOdd;
+      cu = 3 * uy; even = W1 * rho * (1 + 0.5 * cu * cu - usq); odd = W1 * rho * cu;
+      dEven = omegaEven * (0.5 * (a2 + a4) - even); dOdd = omegaOdd * (0.5 * (a2 - a4) - odd);
+      g2[k] = a2 - dEven - dOdd; g4[k] = a4 - dEven + dOdd;
+      cu = 3 * (ux + uy); even = W5 * rho * (1 + 0.5 * cu * cu - usq); odd = W5 * rho * cu;
+      dEven = omegaEven * (0.5 * (a5 + a7) - even); dOdd = omegaOdd * (0.5 * (a5 - a7) - odd);
+      g5[k] = a5 - dEven - dOdd; g7[k] = a7 - dEven + dOdd;
+      cu = 3 * (uy - ux); even = W5 * rho * (1 + 0.5 * cu * cu - usq); odd = W5 * rho * cu;
+      dEven = omegaEven * (0.5 * (a6 + a8) - even); dOdd = omegaOdd * (0.5 * (a6 - a8) - odd);
+      g6[k] = a6 - dEven - dOdd; g8[k] = a8 - dEven + dOdd;
+    }
+
+    // Stream: every population is pulled from the cell it left. Where that cell is solid, the
+    // opposite population of this cell comes back instead, and twice its momentum goes to the body.
+    let fx = 0, fy = 0;
+    const last = nx - 1;
+    for (let i = 0; i < nx; i++) {
+      const west = i > 0, east = i < last;
+      for (let j = 0; j < ny; j++) {
+        const k = i * ny + j;
+        if (solid[k]) continue;
+        const below = j === 0 ? ny - 1 : j - 1, above = j === ny - 1 ? 0 : j + 1;
+        let s: number, v: number;
+        f0[k] = g0[k];
+        s = i * ny + below; if (solid[s]) { v = g4[k]; f2[k] = v; fy -= 2 * v; } else f2[k] = g2[s];
+        s = i * ny + above; if (solid[s]) { v = g2[k]; f4[k] = v; fy += 2 * v; } else f4[k] = g4[s];
+        if (west) {
+          s = k - ny; if (solid[s]) { v = g3[k]; f1[k] = v; fx -= 2 * v; } else f1[k] = g1[s];
+          s = (i - 1) * ny + below; if (solid[s]) { v = g7[k]; f5[k] = v; fx -= 2 * v; fy -= 2 * v; } else f5[k] = g5[s];
+          s = (i - 1) * ny + above; if (solid[s]) { v = g6[k]; f8[k] = v; fx -= 2 * v; fy += 2 * v; } else f8[k] = g8[s];
+        } else { f1[k] = g1[k]; f5[k] = g5[k]; f8[k] = g8[k]; }   // placeholders: the inlet rule below sets them
+        if (east) {
+          s = k + ny; if (solid[s]) { v = g1[k]; f3[k] = v; fx += 2 * v; } else f3[k] = g3[s];
+          s = (i + 1) * ny + below; if (solid[s]) { v = g8[k]; f6[k] = v; fx += 2 * v; fy -= 2 * v; } else f6[k] = g6[s];
+          s = (i + 1) * ny + above; if (solid[s]) { v = g5[k]; f7[k] = v; fx += 2 * v; fy += 2 * v; } else f7[k] = g7[s];
+        } else { f3[k] = g3[k]; f6[k] = g6[k]; f7[k] = g7[k]; }   // placeholders: the outlet rule below sets them
+      }
+    }
+
+    // Inlet: fixed velocity. Outlet: fixed pressure (Zou and He).
+    const outlet = last * ny;
+    for (let j = 0; j < ny; j++) {
+      const rho = (f0[j] + f2[j] + f4[j] + 2 * (f3[j] + f6[j] + f7[j])) / (1 - U);
+      f1[j] = f3[j] + (2 / 3) * rho * U;
+      f5[j] = f7[j] - 0.5 * (f2[j] - f4[j]) + (1 / 6) * rho * U;
+      f8[j] = f6[j] + 0.5 * (f2[j] - f4[j]) + (1 / 6) * rho * U;
+      const k = outlet + j;
+      const uOut = -1 + (f0[k] + f2[k] + f4[k] + 2 * (f1[k] + f5[k] + f8[k]));
+      f3[k] = f1[k] - (2 / 3) * uOut;
+      f7[k] = f5[k] + 0.5 * (f2[k] - f4[k]) - (1 / 6) * uOut;
+      f6[k] = f8[k] - 0.5 * (f2[k] - f4[k]) - (1 / 6) * uOut;
+    }
+
+    if (t < steps) {
+      drag[t] = fx * forceToCoefficient;
+      lift[t] = fy * forceToCoefficient;
+    }
+    t++;
+    if (Number.isNaN(fx)) blownUp = true;
+    return !blownUp;
+  }
+
+  function advanceFrame(): void {
+    const start = performance.now();
+    const budget = t < steps ? FRAME_BUDGET_MEASURING : FRAME_BUDGET_IDLE;
+    while (performance.now() - start < budget) {
+      if (!step()) break;
+      if (t === steps) break;   // hand the finished measurement to the page at once
+    }
+  }
+
+  function velocity(ux: Float64Array, uy: Float64Array): void {
+    for (let k = 0; k < cells; k++) {
+      if (solid[k]) { ux[k] = 0; uy[k] = 0; continue; }
+      const rho = f0[k] + f1[k] + f2[k] + f3[k] + f4[k] + f5[k] + f6[k] + f7[k] + f8[k];
+      ux[k] = (f1[k] - f3[k] + f5[k] - f6[k] - f7[k] + f8[k]) / rho;
+      uy[k] = (f2[k] - f4[k] + f5[k] + f6[k] - f7[k] - f8[k]) / rho;
+    }
+  }
+
+  function mass(): number {
+    let sum = 0;
+    for (let k = 0; k < cells; k++) {
+      if (!solid[k]) sum += f0[k] + f1[k] + f2[k] + f3[k] + f4[k] + f5[k] + f6[k] + f7[k] + f8[k];
+    }
+    return sum;
+  }
+
+  const score = (): Score | null => scoreRun(drag, lift, Math.min(t, steps), steps);
+  const health = (): Health => (blownUp ? "unstable" : "ok");
+
+  setShape(null);
+
+  return {
+    nx, ny, steps, stepsPerSample: 1, dragSamples: drag, solid,
+    setShape, step, advanceFrame, velocity, mass, score, health,
+    time: () => t,
+  };
+}

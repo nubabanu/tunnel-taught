@@ -1,0 +1,16 @@
+import type { TunnelConfig } from "./types.ts";
+
+/** The settings of the referee that scored the trial. Changing any of them changes the scores. */
+export const TUNNEL: TunnelConfig = {
+  length: 20,
+  height: 10,
+  centre: 5,
+  n: 12,
+  re: 100,
+  u: 0.06,
+  flowThroughs: 8,
+  xMin: -3,
+  xMax: 9,
+  yMax: 2,
+  maxVertices: 64,
+};
