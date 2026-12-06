@@ -31,6 +31,8 @@ class Task:
     reynolds: float = 100.0
     wind_speed: float = 0.06  # lattice units; low, so the air stays nearly incompressible
     flow_throughs: float = 8.0
+    # Length of the stretch before the outlet in which the air thickens (entry 16 of DECISIONS.md); 0 for none.
+    damping_length: float = 3.0
     x_min: float = -3.0  # build box: polygon points must stay inside
     x_max: float = 9.0
     y_max: float = 2.0
@@ -75,6 +77,7 @@ def describe(task: Task) -> str:
         "You design one closed outline. The body is your outline together with the cargo.",
         f"Your outline must stay inside x from {task.x_min:g} to {task.x_max:g} and y from {-task.y_max:g} "
         f"to {task.y_max:g}, with 3 to {task.max_vertices} vertices.",
+        "No two edges of it may lie on each other: every part of the body needs a thickness.",
         ("Limits: " + "; ".join(limits) + ".") if limits else "There is no limit on length or area.",
         "Goal: the lowest time-averaged drag on the body.",
         f"Answer with JSON only, in this form: {ANSWER_FORMAT}",
