@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
@@ -37,6 +38,7 @@ CEREBRAS = ("https://api.cerebras.ai/v1/chat/completions", "CEREBRAS_API_KEY", N
 # minutes on a free allowance are listed.
 HOSTED = {
     "gemini-3.8-flash": (GEMINI, "gemini-3.8-flash"),
+    "gemini-4-hydrogen": (GEMINI, "gemini-4-hydrogen"),
     "command-a-plus": (COHERE, "command-a-plus-05-2026"),
     "nemotron-3-ultra": (NVIDIA, "nvidia/nemotron-3-ultra-550b-a55b"),
     "deepseek-v4-pro": (HUGGING_FACE, "deepseek-ai/DeepSeek-V4-Pro"),
@@ -96,10 +98,14 @@ if __name__ == "__main__":
             # Made outside the try: a desk in use or a missing key ends the run and is no lost attempt.
             sitter = narrated(designer(args.designer, attempt, desk), label)
             start = time.perf_counter()
+            turns: list[exam.Turn] = []
             try:
-                result = exam.sit(task, sitter)
+                result = exam.sit(task, sitter, turns=turns)
             except (OSError, KeyError, ValueError) as error:  # the endpoint failed or answered in another shape
-                result = {"ok": False, "error": f"{type(error).__name__}: {error}"}
+                # No "turns" in this line, so the board counts the attempt as lost. What the designer had
+                # answered until then is kept all the same.
+                result = {"ok": False, "error": f"{type(error).__name__}: {error}",
+                          "unfinished": [asdict(turn) for turn in turns]}
             print(json.dumps({"designer": args.designer, "task": number, "attempt": attempt,
                               "seconds": round(time.perf_counter() - start, 1), **result}), flush=True)
             if desk:
