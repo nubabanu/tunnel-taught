@@ -1,18 +1,24 @@
-"""Designers that can sit the exam: a random search and a language model behind a chat endpoint."""
+"""Designers that can sit the exam: a random search, a language model behind a chat endpoint, and anyone
+who can read and write a file."""
+import io
 import json
+import os
+import stat
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import numpy as np
 
 from . import shapes
 from .exam import Designer, Turn
-from .tasks import Task
+from .tasks import ANSWER_CHARACTERS, Task
 
 RETRIES = 4  # free endpoints answer "too many requests" now and then, or drop the line
 BUSY = (429, 500, 502, 503, 504)
 WAIT = 15.0  # seconds before the second try; each later try waits that much longer
+ANSWER_BYTES = 4 * ANSWER_CHARACTERS  # a character takes at most four bytes as UTF-8
 
 
 def random_search(seed: int) -> Designer:
@@ -24,6 +30,69 @@ def random_search(seed: int) -> Designer:
         return json.dumps({"points": shapes.outline(rng.uniform(low, high), task.y_max)})
 
     return designer
+
+
+def desk(folder: Path, look: float = 1.0) -> Designer:
+    """A designer at a desk: a person, or an agent that reads and writes files. The paper is put down as
+    question-1.txt and every later question holds the exam's feedback. The answer to question N is whatever
+    is saved as answer-N.txt. Nothing else passes between the exam and the desk.
+
+    The exam makes the folder itself and turns away one that is already there. It may hold the answers of
+    an earlier attempt, or another run may be sitting at it right now; making the folder is the one step
+    that only one of two runs can do.
+
+    The exam does not trust what lies in that folder afterwards: a question is put down as a new file and
+    never written through a name that is taken (`lay`), and only a plain file is an answer (`settled`)."""
+    try:
+        folder.mkdir(parents=True)
+    except FileExistsError:
+        raise FileExistsError(f"{folder} is already there. Every attempt needs a new desk of its own.") from None
+
+    def designer(task: Task, paper: str, turns: list[Turn]) -> str:
+        number = len(turns) + 1
+        lay(folder / f"question-{number}.txt", turns[-1].feedback if turns else paper)
+        return settled(folder / f"answer-{number}.txt", look)
+
+    return designer
+
+
+def lay(file: Path, text: str) -> None:
+    """Put a new file on the desk. The name has to be free: a link planted under it would be followed, and
+    the exam would write wherever the link points, with its own rights."""
+    with file.open("x", encoding="utf-8") as new:
+        new.write(text)
+
+
+def settled(answer: Path, look: float) -> str:
+    """The text of an answer file, once it holds something and has not changed for one look. An editor or a
+    shell creates the file before the text is in it, so a file that is empty or still changing is no answer
+    yet. A quiet file is the desk's rule for "finished" and not a proof of it: whoever writes with pauses
+    writes somewhere else and moves the file to the desk.
+
+    Only a plain file with one name is an answer. Through a link, or a second name of another file, the exam
+    would read that file with its own rights and copy it into the record of the attempt. Under such a name
+    it goes on waiting, as it does while the file is missing. Of an answer longer than the exam looks at,
+    the end is read."""
+    seen = None
+    while True:
+        now = None
+        try:
+            status = answer.lstat()
+            if stat.S_ISREG(status.st_mode) and status.st_nlink == 1 and status.st_size:
+                now = (status.st_size, status.st_mtime_ns)
+            if now and now == seen:
+                with answer.open("rb") as file:
+                    # What was opened has to be the file that was looked at, not a link put there since.
+                    if os.path.samestat(status, os.fstat(file.fileno())):
+                        file.seek(max(0, status.st_size - ANSWER_BYTES))
+                        # Bytes that are no text become question marks: the exam refuses such an answer like
+                        # any other.
+                        return io.TextIOWrapper(file, encoding="utf-8", errors="replace").read(ANSWER_BYTES)
+                now = None
+        except FileNotFoundError:  # not there yet, or taken away between the look and the read
+            now = None
+        seen = now
+        time.sleep(look)
 
 
 def chat_model(url: str, model: str, key: str, timeout: float = 300.0, max_tokens: int | None = None) -> Designer:

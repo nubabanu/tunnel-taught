@@ -1,6 +1,9 @@
 """The exam: runs are counted, refused answers are free, the best practice run gets the official score."""
 import io
 import json
+import os
+import threading
+from pathlib import Path
 
 import pytest
 
@@ -98,3 +101,108 @@ def test_a_chat_model_gives_up_on_a_refused_key(monkeypatch):
     model = designers.chat_model("https://example.test/v1/chat/completions", "some-model", "wrong")
     with pytest.raises(designers.urllib.error.HTTPError):
         model(Task(), "PAPER", [])
+
+
+def test_a_designer_at_a_desk_gets_its_questions_as_files_and_answers_with_files(tmp_path):
+    at_desk = designers.desk(tmp_path / "attempt-0", look=0.01)
+    folder = tmp_path / "attempt-0"
+    (folder / "answer-1.txt").write_text(answer(KITE), encoding="utf-8")
+    assert tasks.read_answer(at_desk(Task(), "PAPER", [])) == KITE
+    assert (folder / "question-1.txt").read_text(encoding="utf-8") == "PAPER"
+    turn = exam.Turn(reply=answer(KITE), points=KITE, result=None, feedback="Drag 1.2000. Runs left: 7.")
+    (folder / "answer-2.txt").write_text("a second thought", encoding="utf-8")
+    assert at_desk(Task(), "PAPER", [turn]) == "a second thought"
+    assert (folder / "question-2.txt").read_text(encoding="utf-8") == "Drag 1.2000. Runs left: 7."
+
+
+def test_an_answer_file_is_read_once_its_text_is_in_it(tmp_path):
+    at_desk = designers.desk(tmp_path / "desk", look=0.05)
+    file = tmp_path / "desk" / "answer-1.txt"
+    file.write_text("", encoding="utf-8")  # an editor creates the file first and fills it later
+    later = threading.Timer(0.3, lambda: file.write_text(answer(KITE), encoding="utf-8"))
+    later.start()
+    assert tasks.read_answer(at_desk(Task(), "PAPER", [])) == KITE
+    later.join()
+
+
+def test_an_answer_taken_away_before_it_is_read_is_waited_for_again(tmp_path, monkeypatch):
+    at_desk = designers.desk(tmp_path / "desk", look=0.01)
+    (tmp_path / "desk" / "answer-1.txt").write_text(answer(KITE), encoding="utf-8")
+    opened, gone = Path.open, iter([FileNotFoundError("taken away")])
+
+    def open_once_too_late(self, *args, **kwargs):
+        if self.name == "answer-1.txt":
+            for error in gone:
+                raise error
+        return opened(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", open_once_too_late)
+    assert tasks.read_answer(at_desk(Task(), "PAPER", [])) == KITE
+
+
+@pytest.mark.parametrize("link", [os.symlink, os.link])
+def test_another_file_under_the_name_of_an_answer_is_not_read(tmp_path, link):
+    private = tmp_path / "private.txt"
+    private.write_text(answer(BLUNT), encoding="utf-8")
+    at_desk = designers.desk(tmp_path / "desk", look=0.05)
+    file = tmp_path / "desk" / "answer-1.txt"
+    try:
+        link(private, file)
+    except OSError:
+        pytest.skip("this account may not make such a link")
+
+    def write_an_answer_of_its_own():
+        file.unlink()
+        file.write_text(answer(KITE), encoding="utf-8")
+
+    later = threading.Timer(0.4, write_an_answer_of_its_own)
+    later.start()
+    assert tasks.read_answer(at_desk(Task(), "PAPER", [])) == KITE
+    later.join()
+
+
+def test_a_question_is_not_written_through_a_name_that_is_taken(tmp_path):
+    kept = tmp_path / "kept.txt"
+    kept.write_text("kept", encoding="utf-8")
+    at_desk = designers.desk(tmp_path / "desk")
+    os.link(kept, tmp_path / "desk" / "question-1.txt")  # a second name of a file outside the desk
+    with pytest.raises(FileExistsError):
+        at_desk(Task(), "PAPER", [])
+    assert kept.read_text(encoding="utf-8") == "kept"
+
+
+def test_of_an_answer_longer_than_the_exam_looks_at_the_end_is_read(tmp_path):
+    at_desk = designers.desk(tmp_path / "desk", look=0.01)
+    padding = "x" * (2 * designers.ANSWER_BYTES)
+    (tmp_path / "desk" / "answer-1.txt").write_text(padding + answer(KITE), encoding="utf-8")
+    reply = at_desk(Task(), "PAPER", [])
+    assert len(reply) == designers.ANSWER_BYTES and tasks.read_answer(reply) == KITE
+
+
+def test_a_desk_that_is_already_there_is_turned_away(tmp_path):
+    designers.desk(tmp_path / "desk")  # the first run takes the desk, also before any answer is on it
+    with pytest.raises(FileExistsError):
+        designers.desk(tmp_path / "desk")
+
+
+def sat(drag: float, practice: list[float], refused: int = 0) -> dict:
+    """A record as `sit` writes it: the official drag, the practice runs in order, answers that did not count."""
+    turns = [{"result": None}] * refused + [{"result": {"ok": True, "drag": run}} for run in practice]
+    return {"ok": True, "drag": drag, "bare_drag": 2.0, "practice_drag": min(practice), "runs": len(practice),
+            "answers": len(turns), "turns": turns}
+
+
+def test_the_board_ranks_by_median_drag_and_puts_a_designer_without_a_score_last():
+    nothing = {"ok": False, "error": "no valid outline", "runs": 0, "answers": 4, "turns": [{"result": None}] * 4}
+    steady, lucky, silent = exam.board({
+        "silent": [nothing],
+        "lucky": [sat(1.0, [1.2]), sat(3.0, [3.0]), nothing],
+        "steady": [sat(1.5, [2.0, 1.6]), sat(1.7, [1.8, 1.8]), sat(1.6, [2.0, 1.0], refused=3)],
+    })
+    assert (steady["designer"], steady["attempts"], steady["scored"], steady["refused"]) == ("steady", 3, 3, 1)
+    assert (steady["best"], steady["median"], steady["worst"]) == (1.5, 1.6, 1.7)
+    assert steady["saved"] == pytest.approx(0.2) and (steady["first_run"], steady["best_run"]) == (2.0, 1.6)
+    assert (lucky["designer"], lucky["scored"], lucky["median"]) == ("lucky", 2, 2.0)
+    assert lucky["saved"] == pytest.approx(0.0) and lucky["refused"] == pytest.approx(4 / 3)
+    assert silent == {"designer": "silent", "attempts": 1, "scored": 0, "refused": 4}
+

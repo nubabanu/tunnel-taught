@@ -9,4 +9,5 @@ dist/
 node_modules/
 *.local
 .env
-results/*.err
+*.err
+desk/
