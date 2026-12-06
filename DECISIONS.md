@@ -749,7 +749,9 @@ what the laptop's RTX 3050 had measured. For these six shapes the official score
 which of the two cards measures it. The half of an attempt that depends on the device is the practice
 half, and the replay keeps that half on the device it was sat on. The T4 does 2,455 million cell updates
 a second in batches of sixteen, 3.3 times the laptop's card. The run came from a script that did not
-print its commit yet, so the first line of the file is read from the clone in the run's output.
+print its commit yet, so the first line of the file is read from the clone in the run's output. The
+file now holds the run under the second judge (entry 16); this run is the file as it was at
+[4e076f2](https://github.com/zuhalsicim/tunnel-taught/blob/4e076f283f5ec5b1f251e0d6156c0063d6f190d4/results/referee_t4.jsonl).
 
 **What this route does not hold still.**
 
@@ -1087,9 +1089,13 @@ judge's numbers. The tables of entries 3 and 8 stay as they were measured, under
   four positions lie further apart than before (1.4906 to 1.5221). 1.5089 is the number every design of
   the first task is now compared with.
 - **Speed (check d) was not run again on the laptop.** Its card was shared with other work during the
-  whole change, so a timing would have been wrong. The line in `results/referee.jsonl` and the T4 line in
-  `results/referee_t4.jsonl` are the first judge's
-  ([#18](https://github.com/zuhalsicim/tunnel-taught/issues/18)).
+  whole change and has been since, so a timing would have been wrong. The line in `results/referee.jsonl`
+  stays the first judge's. Two free cards timed the second judge instead
+  ([#18](https://github.com/zuhalsicim/tunnel-taught/issues/18)): the L4 of the next point, and Kaggle's
+  T4 at commit a51e7d9 (`results/referee_t4.jsonl`). The T4 does 2,269 million cell updates per second
+  in batches of 16, where the first judge did 2,455, and a shape alone runs as fast as before (1,742
+  against 1,745). That is one run of each judge, so the 8 % say that batches got slower, not by how
+  much. The 36 numbers of the six trial scores are the recorded ones at four decimals on that card too.
 - **A second card ran the second judge.** An NVIDIA L4 in a Colab notebook checked out commit 742c53b of
   this change and ran `scripts/validate_referee.py d f` and `scripts/judge_study.py`
   (`results/referee_l4.jsonl`). It does 4,947 million cell updates per second in batches of 16 and 3,379
@@ -1193,9 +1199,9 @@ second is the practice judge of today on the same outline.
   sitting are scored by the second judge on outlines that the first one helped to choose. Their paper
   also lacked the two lines that are new: that an unstable run costs a run, and that no two edges may lie
   on each other.
-- The long search of entry 10, the speed check and the run on Kaggle's T4 are still the first judge's
+- The long search of entry 10 and the laptop's own speed line are still the first judge's
   ([#18](https://github.com/zuhalsicim/tunnel-taught/issues/18)). They are labelled so wherever they are
-  quoted.
+  quoted. The run on Kaggle's T4 has been made again with the second.
 - The numbers about where and when the runs failed come from a copy of the first judge that is not in
   this repository. They are in issues 14 and 15. What this repository can measure again is the six
   tunnels of `scripts/damping_study.py`.
