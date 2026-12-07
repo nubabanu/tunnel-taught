@@ -1626,3 +1626,96 @@ official score (`web/src/challenge.ts`).
 What it does not do: it keeps no record of visitors or their shapes, so there is no board of visitors. It
 knows the first task only, like the desk. And a place on either ladder is one shape against one typical
 attempt of each designer, on one task: the same limit that the note under the table states for the board.
+## 38. The taught designer as a web page
+
+The school (entry 20) taught LFM3-1.7B to design. Until now, seeing it design needed the adapters, a
+graphics card and the scripts in `school/`. `designer-space/` is a Gradio app on Hugging Face Spaces where
+anyone picks a task and asks the model for one outline
+([tunnel-taught-designer-demo](https://huggingface.co/spaces/ZuhalSicim/tunnel-taught-designer-demo)). The
+page shows the paper the model reads, the outline drawn over the cargo, and the practice judge's drag of the
+bare cargo and of the body.
+
+- **ZeroGPU, as for the desk.** A call borrows a card for a few seconds and costs nothing on top of the
+  account's plan. The model's answer and the tunnel run in the same call: the model is the slow half.
+- **Both adapters, in the order they were trained.** GRPO trained its adapter on the model with the
+  supervised adapter already merged in (`school/train_designer.py`). So the page loads the base model at
+  the revision of `school/designer.py`, merges `sft-adapter`, then merges `grpo-adapter`. The adapters are
+  read at a fixed revision of their repository, and on the processor: under ZeroGPU a card seems to be
+  there at start-up, and peft would put the adapter's weights on it outside a call, which fails. The
+  example on the adapters' model card loaded `grpo-adapter` straight onto the base model, which is not the
+  model that sat the exam; since 7 December it merges both, in this order.
+- **The prompt and the sampling of the exam.** The paper is `exam.paper` as the first message, rendered
+  with the model's chat template without thinking, and sampled at temperature 1 with up to 512 tokens, as
+  in `school/designer.py`. The page shows that paper word for word.
+- **One answer, not an attempt.** In the exam the model has eight practice runs with feedback, and only
+  its best shape goes to the official judge. Its ten recorded attempts took 68 to 102 seconds each on an
+  A10, a large part of a visitor's daily card time; one answer takes seconds. The page says so, and points
+  to the official desk for the score that counts on the exam's task.
+- **A recorded answer before anybody asks.** Hugging Face counts the calls of each visitor, and a visitor
+  who is not signed in had none left after two clicks in a test. So each of the six fixed tasks comes with
+  one answer the page gave at seed 0, kept in `designer-space/recorded.json` by `designer-space/record.py`,
+  which asks the live page. It is on show as soon as the task is picked, marked as recorded, with its date;
+  the button asks the model again. Showing it needs no card, so a visitor without calls left still sees the
+  model at work. Two of the recorded answers repeat calls of the table below at the same seed, to the four
+  decimals the page shows.
+- **The processor when no card can be had.** When a call for a card is refused because the visitor's
+  card time is used up, or fails for any other reason, the same model and the same practice judge answer
+  on the Space's processor, by themselves. The visitor never sees the platform's error: the page says at
+  once that this answer runs on the processor and takes about two minutes, and why, and the answer says
+  again where it ran. The processor runs in a process of its own (`designer-space/processor.py`), started
+  fresh with the Space and fed one question at a time: ZeroGPU forks its card workers from the web
+  process, and Warp started there for the processor would be started in every worker forked after it. The
+  process keeps its own Warp kernel cache for the same reason. The card and the processor are two events
+  with a queue each, one question at a time in each; the processor's event follows the card's and does
+  nothing when the card answered. A visitor waiting for the processor holds no place in the card's queue.
+  The card's event hands the processor's the task and seed it was asked, not what the page shows two
+  minutes later, and the button and the choice of task stay locked until the answer is in, so an answer
+  always belongs to the task on show and an earlier one never overwrites a later one.
+  A question that fails on the processor is answered with the error, and the process waits for the next.
+  The seed is kept below 2^32, inside what torch takes. On 7 December three answers on the processor took 99 to 105 seconds: the model
+  wrote for 14.4 to 16.1 seconds, the tunnel ran for 84.5 to 89.1. The bare cargo of the exam's task came
+  out at 1.5513 there, as on the card. The model may write for at most 150 seconds on the processor.
+- **Why no sign-in button.** ZeroGPU tells who a visitor is from a header that the page at
+  huggingface.co adds to each call (`X-IP-Token` in the `spaces` package), not from a Gradio login. A
+  sign-in button on the page would not give a visitor more calls, so the page links its address at
+  huggingface.co, where a signed-in visitor is known. The refusal itself comes as `ZeroGPUQuotaExceeded`
+  from the `spaces` package the Space runs; version 0.46 on PyPI raised a Gradio error instead.
+- **The practice judge on the card.** Warp runs inside the ZeroGPU call (entry 17), so the page uses the
+  same judge the model was trained with, 12 cells per cargo diameter at one grid position, and names it as
+  the practice judge. The bare cargo runs in the same batch as the body, so the share of drag removed
+  comes from one run of the tunnel. Warp starts its runtime on first use, not on import (checked: no
+  runtime after `import tunnel_taught.exam`), so the page imports the package at module scope and no CUDA
+  context exists before the call.
+- **The tasks.** The exam's own task, the next five that `scripts/run_exam.py` draws with the exam's seed,
+  and a random one drawn by the same rule. Only the first was ever sat. The model learned on tasks drawn
+  with another seed (entry 20), but the same task can come up under both seeds: task 5, the exam's tunnel
+  at Reynolds number 50 with no limits, is draws 9, 11, 21 and 51 of the 64 training tasks, none of them
+  held out. Tasks 1 to 4 are not among the training tasks.
+- **One commit, one call at a time.** As for the desk: the package comes from a fixed commit with the
+  numpy and warp of `uv.lock`, transformers and peft at the versions of the training, and two workers never
+  compile the tunnel's kernel at once.
+
+Tried on 7 December 2026 through the page's API, signed in, on the slice of an NVIDIA RTX PRO 6000
+Blackwell that ZeroGPU lent. Seven calls:
+
+| Task | Seed | Bare cargo | With the outline | Drag removed |
+|---|---|---|---|---|
+| 0, the exam's | 0 | 1.5513 | 1.1427 | 26.3 % |
+| 0, the exam's | 5 | 1.5513 | 1.1275 | 27.3 % |
+| 1, Reynolds 50, length at most 3.2 | 4 | 1.6875 | 1.5361 | 9.0 % |
+| 2, length at most 5.9 | 0 | 1.5513 | 1.1284 | 27.3 % |
+| 3, a second cargo | 2 | 1.9499 | 1.6678 | 14.5 % |
+| 4, area at most 1.44 | 3 | 1.5889 | refused: area 1.508 | |
+| random, Reynolds 75, length at most 1.9 | 1 | 1.5889 | refused: length 3.23 | |
+
+The model wrote for 4.3 to 6.1 seconds and the tunnel ran for 0.2 to 1.1 seconds; a call, queue included,
+took 5 to 10 seconds once the Space was awake. On the exam's tunnel the model writes the long slender
+fairing it learned. Away from it the page shows its limits plainly: on task 3 it wrapped the first cargo
+and left the second outside, and it broke an area limit and a length limit that a single answer cannot
+learn from. In the exam the feedback of a refused answer is what lets a designer correct it.
+
+What the page does not do: it gives no official score and it keeps no record of what was asked. An
+answer on the card is bound by the calls Hugging Face allows each visitor a day; past them the processor
+answers, one visitor at a time. A community grant of hardware for the Space was asked for on 7 December
+([the request](https://huggingface.co/spaces/ZuhalSicim/tunnel-taught-designer-demo/discussions/1)); a
+granted card would have no daily limit per visitor.
