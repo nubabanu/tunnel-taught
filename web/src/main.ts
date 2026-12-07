@@ -3,6 +3,8 @@ import { askDesk, DESK_PAGE, placeOf, readShapeLink, shapeLink, type Rung } from
 import challenge from "./data/challenge.json";
 import exam from "./data/exam.json";
 import { attachPen } from "./draw.ts";
+import type { Shape } from "./edit.ts";
+import { attachPanel } from "./panel.ts";
 import { TUNNEL } from "./tunnel/config.ts";
 import { makeCpuTunnel } from "./tunnel/cpu.ts";
 import { makeGpuTunnel } from "./tunnel/gpu.ts";
@@ -135,6 +137,19 @@ async function loadGuesser(): Promise<Guesser | null> {
 const guesser = await loadGuesser();
 let guessed: number | null = null;
 
+// The Design panel edits the shape on show. A finished move goes into the tunnel as the visitor's shape and
+// onto the board when it is measured, as a shape drawn with the pen does.
+const panel = attachPanel(viewCanvas, projection, TUNNEL, tunnel, guesser, {
+  commit: step => {
+    load(step.outline, step.name);
+    awaitRow(step);
+  },
+  restore: step => {
+    load(step.outline, step.name);
+    awaitRow(step);
+  },
+});
+
 let shape: Outline | null = null;
 let label = "Bare cargo";
 let yours: Entry | null = null;
@@ -146,8 +161,12 @@ let yoursName = "You";
 let askingFor: Entry | null = null;
 let showSpeed = false;
 
+// Whether the finished run of the shape on show has been booked: in the panel's history and on the board.
+let booked = false;
+
 function load(outline: Outline | null, name: string): void {
   shape = outline;
+  booked = false;
   label = name;
   tunnel.setShape(outline);
   // The bare cargo has no outline to copy.
@@ -171,10 +190,33 @@ function syncChallenge(): void {
   shareButton.disabled = !onShow;
 }
 
+/**
+ * Loads a shape that did not come from the panel and writes it into the panel's history as one step. A
+ * shape with an entry name goes on the board under it once it is measured.
+ */
+function loadFromElsewhere(next: Shape): void {
+  load(next.outline, next.name);
+  awaitRow(next);
+  panel.record(next);
+}
+
+/**
+ * Whether the shape just loaded gets the visitor's row once it is measured. A shape with an entry name does,
+ * except the one that has the row already: it keeps it, with its official score and any call still out.
+ */
+function awaitRow(next: Shape): void {
+  awaitingResult = next.entry !== null && yours?.points !== next.outline;
+  yoursName = next.entry ?? "You";
+}
+
 function showBoard(): void {
   renderBoard(boardBody, entries, yours, bare, entry => {
-    awaitingResult = false;
-    load(entry.points, entry === yours && entry.name === "You" ? "Your shape" : entry.name);
+    const mine = entry === yours;
+    loadFromElsewhere({
+      outline: entry.points, name: mine && entry.name === "You" ? "Your shape" : entry.name,
+      label: "showed " + (mine ? "your shape" : entry.name), own: mine && entry.name === "You",
+      entry: mine ? entry.name : null,
+    });
   });
 }
 
@@ -188,9 +230,30 @@ function roughDrag(): number | null {
   return sum / span;
 }
 
+/** Books the drag of a finished run: the panel's step gets it, and a shape waiting for its row gets one. */
+function book(drag: number): void {
+  booked = true;
+  panel.measured(shape, drag);
+  if (awaitingResult) {
+    awaitingResult = false;
+    yours = { id: "you", name: yoursName, drag, official: null, repeats: null, points: shape };
+    showBoard();
+    showChallenge(yours);
+  }
+}
+
 function report(): void {
   const score = tunnel.score();
   progressBar.style.width = (100 * Math.min(1, tunnel.time() / tunnel.steps)).toFixed(1) + "%";
+  // A run that ends while a point moves is booked at once: letting go loads the moved shape, and the
+  // finished run of the shape before it would be lost.
+  if (score?.done && !booked && tunnel.health() !== "unstable") book(score.drag);
+  // While a point moves the tunnel still runs the shape before the move: its number is not this shape's.
+  if (panel.previewing()) {
+    dragNumber.textContent = "–";
+    statusLine.textContent = "let go of the point to measure this shape";
+    return;
+  }
   if (tunnel.health() === "unstable") {
     statusLine.textContent = "The flow became unstable for this shape. That happens to tall ones; try a lower one.";
     return;
@@ -215,12 +278,6 @@ function report(): void {
     const off = 100 * (guessed / score.drag - 1);
     guessLine.textContent = "The school's guess before the run was " + guessed.toFixed(3) + ", "
       + Math.abs(off).toFixed(1) + " % " + (off < 0 ? "low" : "high") + ".";
-  }
-  if (awaitingResult) {
-    awaitingResult = false;
-    yours = { id: "you", name: yoursName, drag: score.drag, official: null, repeats: null, points: shape };
-    showBoard();
-    showChallenge(yours);
   }
 }
 
@@ -303,14 +360,11 @@ shareButton.addEventListener("click", () => {
 });
 
 const pen = attachPen(viewCanvas, projection, TUNNEL, outline => {
-  load(outline, "Your shape");
-  awaitingResult = true;
-  yoursName = "You";
-});
+  loadFromElsewhere({ outline, name: "Your shape", label: "drew a new outline", own: true, entry: "You" });
+}, event => panel.grab(event));
 
 byId("clear", HTMLButtonElement).addEventListener("click", () => {
-  awaitingResult = false;
-  load(null, "Bare cargo");
+  loadFromElsewhere({ outline: null, name: "Bare cargo", label: "bare cargo", own: false, entry: null });
 });
 byId("again", HTMLButtonElement).addEventListener("click", () => load(shape, label));
 // The official desk reads the outline as JSON: [[x, y], ...] in cargo diameters, as the tunnel has it.
@@ -336,6 +390,7 @@ function frame(): void {
   if (health === "ok") tunnel.advanceFrame();
   paintFlow(showSpeed);
   paintOverlay(ctx, projection, TUNNEL, pen.stroke());
+  panel.paint(ctx);
   report();
   requestAnimationFrame(frame);
 }
@@ -345,10 +400,10 @@ showBoard();
 // A link from "Copy text and link" carries a shape, not a score: the tunnel measures it again here.
 const sharedShape = readShapeLink(location.hash, TUNNEL);
 if (sharedShape) {
-  load(sharedShape, "Shared shape");
-  awaitingResult = true;
-  yoursName = "Shared shape";
+  loadFromElsewhere({
+    outline: sharedShape, name: "Shared shape", label: "opened a shared shape", own: false, entry: "Shared shape",
+  });
 } else {
-  load(null, "Bare cargo");
+  loadFromElsewhere({ outline: null, name: "Bare cargo", label: "bare cargo", own: false, entry: null });
 }
 requestAnimationFrame(frame);
