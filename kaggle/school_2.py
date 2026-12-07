@@ -45,7 +45,9 @@ subprocess.run(["nvidia-smi", "--query-gpu=name,memory.total,driver_version", "-
 jobs = []
 for number, (student, hours) in enumerate(zip(args.students, args.hours, strict=True)):
     model, name, batch, sit = STUDENTS[student]
-    card = f"cuda:{number}"
+    # Each student sees only its own card, as cuda:0: a trainer that sees two cards in one process wraps the
+    # model in DataParallel, and SFTTrainer refuses that.
+    card = "cuda:0"
     log = (OUT / f"{student}.log").open("w")
     jobs.append((student, log, subprocess.Popen(
         [sys.executable, "school/run_all.py", "--out", str(OUT / student), "--tar", str(OUT / f"{student}.tar"),
@@ -54,7 +56,8 @@ for number, (student, hours) in enumerate(zip(args.students, args.hours, strict=
          "--lm", card, "--tunnel", card, "--sit", sit, "--sit-on", card, "--no-guesser",
          "--steps", str(args.steps), "--hours", str(hours), *more],
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT,
-        env={**os.environ, "TOKENIZERS_PARALLELISM": "false", "TRACKIO_DIR": str(OUT / student / "trackio")})))
+        env={**os.environ, "CUDA_VISIBLE_DEVICES": str(number), "TOKENIZERS_PARALLELISM": "false",
+             "TRACKIO_DIR": str(OUT / student / "trackio")})))
 codes = {}
 for student, log, job in jobs:
     codes[student] = job.wait()
