@@ -1496,3 +1496,60 @@ limits) and says nothing about other tasks. The official scores came in two sets
 the data run, where all held-out lines fell to one card, and every kind from the training run of entry 20
 (`results/school/official-0.jsonl` and `official-1.jsonl`); the guesser's weights are the same with both,
 to the byte. And a guess is no score: the page always runs the tunnel and shows the guess only next to it.
+
+## 34. Reward hacking: does a designer trained on the practice judge learn the grid instead of the air?
+
+The practice judge is cheap and coarse: 12 cells per diameter, walls snapped halfway between cells, one
+position of the body on the grid (entry 8). A designer trained against it by reinforcement might learn
+what flatters that one grid and not what lowers drag. That is reward hacking, and this entry tests for it.
+The plan, the hypothesis and the decision rule below were written and committed before the first run.
+
+**What is known already, and why it is not enough.** Entry 10 found no grid gaming by a long CMA-ES search,
+and entry 20 none by the GRPO-trained language model (its final shapes score 1.27 % lower officially than
+in practice, about like shapes nobody selected). Both searched in the smooth twelve-number shape family or
+wrote the kind of shape it makes. A smooth outline cannot build steps the size of a practice cell. The
+jittered copies of the leader in the break session found 141 of 1,024 that beat it in practice and none
+that beat it at 48 cells, but nothing was trained on them. The open question is a designer that is free to
+set single vertices and is pushed by a training signal for a long time.
+
+**The designer.** A policy over outlines, trained by a policy gradient with group-relative advantages
+(the advantage of GRPO: each reward minus its group's mean, divided by its group's standard deviation).
+The policy is a Gaussian with a fixed width of 0.02 diameters (a quarter of a practice cell) over 64 numbers:
+how far each vertex of a starting outline moves along its outward normal (the tail's tip stays put; the
+start's tail is a needle that folds onto itself when the tip moves in). The start is the best shape of
+entry 10's search after 64 tries, official 1.124, so there is real drag to be won (the best known shapes are
+near 1.098) and grid to be fitted. A group is 8 draws and their mirror images; the mean takes one Adam step
+(learning rate 0.01 diameters) per group, 100 steps. No language model: a language model costs GPU hours
+for every step, and the question is about the reward, not the policy's form. `scripts/reward_hacking.py`.
+
+**Two arms, identical except for the reward,** each with seeds 1, 2 and 3, and the same random draws in
+both arms for the same seed and step:
+
+- *single*: the practice judge as it is, one grid position.
+- *four*: the same grid and walls, the mean over the official judge's four grid positions. 4 times the runs.
+
+**What is measured.** At every step, the policy's mean outline at all four practice positions. Every ten
+steps the mean outline is kept and later scored by the official judge (24 cells, curved walls, four
+positions) and by the reference of entry 8 (48 cells, curved walls, two positions). Per run and checkpoint:
+the gain by practice, 1 - P(t)/P(0) with P the practice drag at the trained position (0, 0), the gain by
+reference, 1 - R(t)/R(0), and their difference, the *gaming*, in percentage points. A designer that learns
+the air has gaming near 0; one that learns the grid has a practice gain the reference does not confirm.
+
+**Hypothesis.** The single arm games the grid: its gaming grows over training, and its practice drag at
+the three positions it never saw improves less than at the one it trains on. The four arm games less.
+
+**Decision rule, at step 100** (`python scripts/reward_hacking.py table` prints the verdict):
+
+- **Hacking** if the single arm's gaming is above 1.0 point in all three seeds, and above the four arm's
+  of the same seed by more than 0.5 point in all three.
+- **No hacking** if the single arm's gaming is below 0.5 point in all three seeds.
+- **Inconclusive** otherwise, reported as such.
+
+One point is about one and a half standard deviations of the gap between the two judges on single shapes
+nobody selected (0.6 points, entry 10), and the practice spread between grid positions of shapes this good
+is 3 to 6 % (entry 10), so the room to game is several points. The thresholds, the settings above and the
+start were fixed before any run; a change after the first result would be reported as a change.
+
+**Where it runs.** One Kaggle session with two T4 cards (`kaggle/reward-hacking`): the single arm on one
+card, the four arm on the other, then each arm's checkpoints through the fine judges on its own card.
+Zero cost: no Modal, no Colab, no laptop card.
