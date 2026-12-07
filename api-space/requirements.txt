@@ -1,0 +1,8 @@
+# The package at one commit of the public repository, so every answer names the code that gave it.
+tunnel-taught @ git+https://github.com/zuhalsicim/tunnel-taught@8dac7e7965748a53fc7c3db3c7056c0722aa9425
+# The versions in uv.lock at that commit. pip does not read the lock file and would take the newest.
+numpy==2.5.5
+warp-lang==1.20.0
+cryptography==51.0.1
+opentelemetry-sdk==1.46.1
+# FastAPI, pydantic and uvicorn come with the Space's Gradio, which pins pydantic below the version in uv.lock.
