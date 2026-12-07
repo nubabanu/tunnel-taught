@@ -1,0 +1,24 @@
+[project]
+name = "tunnel-taught-exam"
+version = "0.1.0"
+description = "Design a body for cargo in a lattice Boltzmann wind tunnel; the reward is the drag it removes (single-turn)."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+tags = ["single-turn", "physics", "design", "simulation", "train", "eval"]
+# The judge is the Tunnel-Taught repository itself, at a fixed commit: the reward is the same for everyone who
+# installs this version.
+dependencies = [
+    "verifiers>=0.5.0,<0.6",
+    "tunnel-taught @ git+https://github.com/zuhalsicim/tunnel-taught@ae52588905c538b96095e983456a9e12ae8f8e72",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["tunnel_taught_exam"]
