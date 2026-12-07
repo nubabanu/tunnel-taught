@@ -1339,3 +1339,160 @@ What the attempts show:
 
 The sitting now has 91 lines: 70 scored attempts, one that ended without a score, and 20 lost ones. The
 answers and practice runs of the board did not change, because a lost attempt counts for neither.
+
+## 20. The school: a small language model taught by the tunnel alone
+
+Twenty-five AI designers sat the exam as they came. The question here is the other one: how far does a
+small open model get if the tunnel is its only teacher? No text about aerodynamics, no shapes from people,
+no judge other than the practice judge.
+
+What was built (`school/`, `src/tunnel_taught/school.py`):
+
+- **The model: LFM3-1.7B by Liquid AI** at a fixed revision, the newest small open-weights text model when
+  this started. Small enough to train on one free graphics card with LoRA (rank 32 on every linear layer),
+  and its answers are read by the exam exactly like any other model's.
+- **Its own tasks, never the exam's.** 64 tasks are drawn the way the exam draws them, with seed 7 instead
+  of 2026, and the exam's task (the standard tunnel) is left out (`school.training_tasks`). Every eighth task
+  is held out and only measured. Tasks without limits and with one cargo come up more than once; a copy of a
+  held-out task is not learned from either.
+- **Lessons from an optimiser** (`scripts/school_data.py search`). CMA-ES over the twelve numbers of the
+  shape family, 16 generations of 16 outlines a task on the practice judge: 16,384 runs on Kaggle's two T4
+  cards, of which 11,088 gave a drag. The best outline of a task saves a median 19 % of the bare cargo's
+  drag (1.7 to 37.6 %). Outlines are written with 24 vertices and two decimals, about 300 tokens.
+- **First supervised, then reinforced.** The supervised stage shows the paper and the best eight outlines
+  of its task; half the lessons first show one to three worse tries with the exam's own feedback, so the
+  model sees that an answer after feedback should be better. The reinforced stage is GRPO (TRL): eight
+  answers a paper, each run by the practice judge, and the reward is the share of the bare cargo's drag it
+  removed, the number the board calls "saved". An answer that cannot be read earns -1, a refused or
+  unstable shape -0.5. Nothing else is rewarded: no format bonus, no length rule.
+- **The exam as everyone sat it.** `school/sit_exam.py` puts the base, the supervised and the reinforced
+  model through ten attempts each, with the same paper, budget and messages as every other designer
+  (`designers.chat_model` and the school build the chat with one function, `school.conversation`). The
+  attempts are scored at home by `scripts/score_exam.py`, as in entry 15.
+- **Where it ran.** One Modal A10 card for everything: the supervised stage (24 minutes), the reinforced
+  stage (stopped by its time limit after 202 of 300 steps, 212 minutes), the measurements and the thirty
+  attempts, in 4 hours 32 minutes. Modal's billing report puts it at USD 5.82, inside the workspace's
+  monthly credit (`results/school/designer/modal-billing.json`; `school/modal_run.py`,
+  `school/run_all.py`). The two adapters are on the Hub as
+  [ZuhalSicim/tunnel-taught-lfm3-designer](https://huggingface.co/ZuhalSicim/tunnel-taught-lfm3-designer).
+
+What it measured (`school/report.py`, `results/school/designer/report.json`). First the eight held-out
+training tasks, eight answers each:
+
+| Stage | Answers read as an outline | Answers that ran | Mean share of drag removed, runs | Best answer of a task, median |
+|---|---|---|---|---|
+| As it comes | 30 % | 5 % | only 3 runs, far worse than the bare cargo | none ran on at least half the tasks |
+| Supervised | 100 % | 86 % | 9.1 % | 12.9 % |
+| Reinforced | 100 % | 91 % | 11.1 % | 11.0 % |
+
+Then the exam, ten attempts each, scored at home like every attempt sat elsewhere (entry 15). All thirty
+were confirmed word for word by the replay:
+
+| Row | Attempts scored | Best | Median | Worst | Drag removed, median |
+|---|---|---|---|---|---|
+| lfm3-1.7b, as it comes | 3 of 10 | 1.509 | 1.523 | 4.910 | -1 % |
+| lfm3-1.7b-sft | 10 of 10 | 1.109 | 1.117 | 1.129 | 26 % |
+| lfm3-1.7b-grpo | 10 of 10 | 1.102 | 1.103 | 1.110 | 27 % |
+
+What the tables say:
+
+- **The model as it comes cannot sit the exam.** Seven of its ten attempts ended without a score: four
+  outlines the grid positions disagree about, one that made the flow unstable, two with no valid outline.
+  Its three scored attempts remove nothing.
+- **The supervised stage does most of the work.** Every answer becomes an outline, and the model is
+  fourth on the board with every one of its ten attempts.
+- **The reinforced model has the lowest median on the board,** 1.103 against Claude Fable's 1.105, and
+  its worst attempt (1.110) is better than the median of every other row except Claude Fable and Gemini 4
+  Neon. Of the hundred pairs of one supervised and one reinforced attempt, the reinforced
+  one is lower in 98.
+- **Its training reward did not climb.** Averaged over twenty steps it moves between -0.01 and 0.05, and
+  the second half of the steps averages lower than the first (0.017 against 0.022). On the held-out tasks
+  it removes more drag on average and gives fewer shapes that do not run, but its best answer per task is
+  not better. The gain in the exam is real on these ten attempts; the curve does not show where it came
+  from, and a longer run would be the way to find out.
+- **No sign that it learned the practice judge's grid instead of the flow, and no proof either.** On the
+  exam's task the official judge scores its final shapes 1.34 % (supervised) and 1.27 % (reinforced) below
+  the practice judge. Entry 10 measured the same task under the same two judges: the optimiser's winners
+  1.1 to 1.2 % below, shapes drawn blind 1.5 % below with a standard deviation of 0.6. A shape picked
+  because the practice grid flatters it narrows the gap, as the optimiser's winners do; the model's shapes
+  narrow it less than they do. On the held-out training tasks the gap is 1.23 % and 1.37 %, without a
+  blind sample on the same tasks to set it against.
+
+What this does not show:
+
+- **It is not a fair race with the other rows.** The other designers came to the exam with nothing but
+  the paper. This one was taught on the same tunnel and the same shape family, with an optimiser's best
+  shapes as lessons. Seven of its 64 training tasks are the exam's own task at a Reynolds number of 50 or
+  75 instead of 100, the closest neighbours there are. The row shows what a small model reaches when the
+  tunnel teaches it, not that it designs better than the hosted models.
+- **One exam task.** It sat the exam on its one task. On other tasks it was measured only as in the first
+  table, eight answers each on eight held-out training tasks, never in a full sitting.
+- **The best shape is the optimiser's level, not beyond it.** The lessons came from 16 generations of
+  CMA-ES on each task. The model does not search; it writes the kind of shape it was shown and adjusts it
+  with eight practice runs.
+
+One field of the attempt lines was changed by hand, and only that one. The sitter wrote the fixed string
+`"where": "Kaggle notebook"` under `sat` for every sitting; these thirty were sat on Modal, so the field
+reads `"Modal (NVIDIA A10)"` in the scored lines in `results/exam`. Nothing else in a line was touched.
+The lines as they came from the card are in `results/school/designer/as-sat`, and since commit f979165
+the sitter takes `--where` and writes the place itself.
+
+## 22. The drag guesser: a picture model that guesses before the tunnel runs
+
+The page measures a drawn shape in a few seconds, longer on a processor. A model that has learned from the
+tunnel can say roughly what will come out before the first step. How roughly is the question this entry
+answers.
+
+What was built (`school/train_guesser.py`):
+
+- **Input: a picture, not numbers of a shape family.** The build box of the standard tunnel drawn at 16
+  pixels per cargo diameter, 192 by 64 pixels, 1 where a pixel's centre lies in the outline or the cargo
+  (`school.picture`). Visitors draw anything, and the exam's designers write any outline, so the guesser
+  must not depend on how a shape was made. The rule is the tunnel's own even-odd rule, on a grid finer than
+  the practice judge's (16 against 12 cells per diameter).
+- **Model: five blocks of 3 x 3 convolution, ReLU and 2 x 2 max pooling (8, 16, 32, 32, 32 channels), then
+  32 hidden units.** 36,737 numbers, 147 KB as plain float32. It is trained on the logarithm of the drag,
+  since drags run from 1.1 to above 4 and an error of a few percent should weigh the same everywhere.
+- **Data: 7,349 outlines in the standard tunnel, made on Kaggle's two T4 cards** (`scripts/school_data.py
+  shapes`, 84 minutes together with the search of entry 20): 3,000 drawn at random from the shape family,
+  3,000 free loops drawn by a rule meant to look like a hand (5 to 64 vertices, a wobbly radius, stretched
+  and placed anywhere in the box), 800 tries of the long search of entry 10, and all 549 distinct outlines
+  that the designers of the exam had run. 7,068 of them gave a practice drag; 281 were refused or became
+  unstable and are left out. Every tenth outline (by its number) is held out and only measured; of the rest,
+  those whose number ends in 5 pick the epoch to keep (706), and 5,650 are learned from.
+- **In the page it is plain TypeScript** (`web/src/school.ts`), 121 lines, with no library.
+  `web/tests/school.test.ts` holds the page's picture and guess against Python's on 12 held-out outlines:
+  the same pixels, and guesses equal to four decimals. The same weights are exported as ONNX for anyone who
+  wants to run them elsewhere, on the Hub as
+  [ZuhalSicim/tunnel-taught-drag-guesser](https://huggingface.co/ZuhalSicim/tunnel-taught-drag-guesser).
+
+What it measured, on the 712 held-out outlines (`results/school/guesser.json`):
+
+| Held-out outlines | Count | Median error | 90 % of errors below | Rank correlation |
+|---|---|---|---|---|
+| All, against the practice judge | 712 | 2.1 % | 9.7 % | 0.997 |
+| Outlines of the exam's designers | 53 | 1.2 % | 4.0 % | 0.979 |
+| Shape family, drawn at random | 280 | 2.3 % | 9.1 % | 0.997 |
+| Free loops | 299 | 3.5 % | 12.5 % | 0.992 |
+| Tries of the long search | 80 | 0.6 % | 1.7 % | 0.945 |
+| Against the official judge, every kind | 263 | 2.3 % | 8.3 % | 0.996 |
+| The practice judge itself, against the official judge, same 263 | 263 | 2.1 % | 5.3 % | 0.999 |
+
+What the table says:
+
+- It ranks well and measures roughly. Over shapes that differ a lot it puts them in nearly the order the
+  tunnel does. Among the long search's tries, which all lie within a few percent of each other, its rank
+  correlation drops to 0.945: a close race needs the tunnel.
+- Its median error on the exam's designs, 1.2 %, is smaller than the spread of the practice judge between
+  grid positions for such shapes (3 to 6 %, entry 10). Below that the guesser cannot be checked by the judge
+  it learned from.
+- Against the official judge it is about as far off as the practice judge itself (2.3 against 2.1 % median),
+  though its worst tenth is further off (8.3 against 5.3 %).
+  Part of that is the practice judge's own offset, which the guesser learned along with the flow.
+- Free loops are the hardest, and they are what visitors draw. Their error is the one to quote for the page.
+
+What this does not cover: the guesser knows only the standard tunnel (one cargo, Reynolds number 100, no
+limits) and says nothing about other tasks. The official scores came in two sets: 97 shapes of the family from
+the data run, where all held-out lines fell to one card, and every kind from the training run of entry 20
+(`results/school/official-0.jsonl` and `official-1.jsonl`); the guesser's weights are the same with both,
+to the byte. And a guess is no score: the page always runs the tunnel and shows the guess only next to it.
