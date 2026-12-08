@@ -2421,3 +2421,25 @@ on a laptop's RTX 3050, then `scripts/exam_board.py`:
 What it does not say: a run that is worse than bare can still be a good step of a search, because a
 designer may try something bold to learn from it. The column counts outcomes, not intentions. And a row
 with eight runs says less than a row with eighty.
+
+## 52. A coarse 3D cylinder, measured, not passed
+
+Issue 42 asks for a D3Q19 solver checked on Schaefer and Turek 3D-1Z and 3D-2Z. This machine has no CUDA
+device, so the measurement ran on the processor. The collision is the 2D tunnel's two relaxation times
+with magic parameter 3/16. The cylinder is a staircase with halfway bounce-back. The outlet uses the same
+damping stretch of three diameters, so the wake is quieter where it leaves and the viscosity at the
+cylinder is the Reynolds number's own.
+
+The grid is 152 by 25 by 25, about 6.1 cells across the diameter. Case 3D-1Z, Re 20, peak lattice speed
+0.08, two flow-throughs. Script: `python scripts/cylinder3d_coarse.py`. File:
+`results/cylinder3d_coarse.json`.
+
+Over the second half of the run the drag is 6.286 and the lift is 0.556. The published intervals are
+drag 6.05 to 6.25 and lift 0.008 to 0.010 (Table 7), so both sit above. The spanwise force averages to
+zero. The lift does not cross its mean in a repeated period, so the run produces no Strouhal number.
+Table 7 has no Strouhal interval for this steady case.
+
+A Re 100 attempt on this same coarse grid left the stable range. No force from that attempt is kept.
+
+Six cells and staircased walls are not the benchmark grid. This is a coarse run, not a passed 3D
+benchmark. Issue 42 stays open.

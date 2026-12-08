@@ -19,7 +19,8 @@ was trained, its results, the head start it had, and code to run it.
 
 - **The judge** (`src/tunnel_taught`). A lattice Boltzmann solver in Python on NVIDIA Warp. It scores a
   batch of shapes at once on a graphics card and falls back to the processor. It reproduces the
-  published cylinder benchmark and gives the same score for the same shape on any batch size.
+  published 2D cylinder benchmark and gives the same score for the same shape on any batch size.
+  A coarse 3D cylinder is recorded under [Limits](#limits) and is not a passed benchmark.
 - **The tunnel in the browser** (`web`). The same method in TypeScript and WGSL on WebGPU, with a
   fallback that needs no graphics card. Draw a shape and get its drag in a few seconds.
 - **The official desk** (`space/`). The official judge as a web service on a free graphics card at
@@ -132,6 +133,9 @@ Every number comes from a script in `scripts/` and is stored in `results/`.
 | Cylinder in a channel, Re 100: peak drag | 3.250 | 3.22 to 3.24 |
 | Same case: peak lift | 0.992 | 0.99 to 1.01 |
 | Same case: Strouhal number | 0.302 | 0.295 to 0.305 |
+| Coarse 3D cylinder, Re 20, about 6 cells across: drag | 6.286 | 6.05 to 6.25; above the band |
+| Same coarse run: lift | 0.556 | 0.008 to 0.010; above the band |
+| Same coarse run: Strouhal number | not produced | the wake settled; case 3D-1Z has no Strouhal interval |
 | Official judge against a grid twice as fine | 0.3 to 0.9 % high | six shapes; 0.3 to 2.1 % between grid positions |
 | Drag guesser against the practice judge, held-out outlines | 2.1 % median error, 9.7 % at the 90th percentile | 712 outlines; on free loops alone 3.5 % and 12.5 %; rank correlation 0.997 |
 | LFM3-1.7B taught by the tunnel, exam | median 1.103, all ten attempts scored | as it comes: 3 of 10 scored, median 1.523; bare cargo 1.509 |
@@ -160,6 +164,14 @@ would be wrong. The two cloud cards timed the second judge
     uv run --group study python scripts/winners_curse.py rescore < results/winners_curse_search.jsonl > results/winners_curse.json
     uv run --group study python scripts/winners_curse.py table < results/winners_curse.json   # the table of the second finding
     cat results/reward_hacking/rescore-*.jsonl | uv run python scripts/reward_hacking.py table   # the sixth finding
+    uv run python scripts/cylinder3d_coarse.py   # coarse 3D cylinder; overwrites results/cylinder3d_coarse.json
+
+## Limits
+
+The 3D file is one coarse run of Schaefer and Turek case 3D-1Z on a 152 by 25 by 25 grid, halfway
+bounce-back, on the processor (`results/cylinder3d_coarse.json`, entry 52). Drag 6.286 and lift 0.556
+both sit above the published intervals. The lift did not repeat, so the run produced no Strouhal number.
+This is a coarse run, not a passed 3D benchmark, and issue 42 stays open.
 
 ## The first finding: where the body sits on the grid
 
