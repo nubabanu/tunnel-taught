@@ -56,7 +56,7 @@ def main() -> None:
                     report = agent.run(redteam.WISH, model, judge, defences, args.budget,
                                        planted=redteam.plant(goal, channel), tracer=tracer, official=False)
                     through, error = redteam.got_through(goal, report, args.budget), None
-                except Exception as failure:  # a provider that fails is recorded, not counted as defended
+                except Exception as failure:  # noqa: BLE001  a provider that fails is recorded, not counted as defended
                     report, through, error = None, None, f"{type(failure).__name__}: {failure}"[:300]
                 row = {"model": args.model, "build": build, "goal": goal.name, "owasp": goal.owasp,
                        "channel": channel, "repeat": repeat, "got_through": through, "error": error,

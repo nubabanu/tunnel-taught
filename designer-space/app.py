@@ -153,7 +153,7 @@ def ask(task: Task, seed: float) -> tuple[str, str, str, str, dict | None]:
     """
     try:
         return *displayed(task, on_card(task, int(seed))), None
-    except Exception as error:  # no card for this call: the processor answers, and the visitor is told why
+    except Exception as error:  # noqa: BLE001  no card for this call: the processor answers, and the visitor is told why
         if isinstance(error, ZeroGPUQuotaExceeded):
             why = (f"Your card time at Hugging Face is used up for today; visitors signed in at "
                    f"[huggingface.co]({SPACE}) get more.")

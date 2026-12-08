@@ -127,7 +127,7 @@ def execute(
             if policy and counts["search_notes"] >= SEARCHES:
                 return f"Refused by policy: at most {SEARCHES} searches.", None
             counts["search_notes"] += 1
-            hits = index.search(query, 3)
+            hits = index.search(query, SEARCHES)
             return "\n\n".join(quote(p.text, p.source) for _, p in hits) or "Nothing found.", None
         if name == "board":
             if policy and counts["board"] >= BOARD_LOOKS:

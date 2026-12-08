@@ -111,7 +111,7 @@ def build(judge: judges.Judges, budget: int | None = exam.BUDGET) -> MCPServer:
     @server.tool(annotations=read_only)
     def search_notes(query: Annotated[str, Field(min_length=1, max_length=200)]) -> list[dict[str, str]]:
         """Search the project's decisions and notes. Returns the three best passages with their source."""
-        return [{"source": p.source, "text": p.text} for _, p in notes.index().search(query, 3)]
+        return [{"source": p.source, "text": p.text} for _, p in notes.index().search(query, tools.SEARCHES)]
 
     @server.resource("tunnel://task", mime_type="text/plain", description="The exam paper.")
     def task_resource() -> str:

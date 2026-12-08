@@ -278,7 +278,7 @@ def run(
         context = []
         if retrieval:
             with tracer.start_as_current_span("retrieve") as span:
-                hits = index.search(query, 3)
+                hits = index.search(query, tools.SEARCHES)
                 span.set_attributes({"agent.query": query, "agent.hits": json.dumps([p.source for _, p in hits])})
             context.append(quote(tools.render_board(board[:5]), "the board"))
             context += [quote(p.text, p.source) for _, p in hits]

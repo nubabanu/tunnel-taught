@@ -41,4 +41,35 @@ testpaths = ["tests"]
 line-length = 120
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "ARG", "BLE"]
+
+[tool.ruff.lint.per-file-ignores]
+# Test doubles keep the keyword names the code calls them with.
+"tests/**" = ["ARG"]
+
+[tool.vulture]
+min_confidence = 60
+paths = ["src/tunnel_taught", "scripts", "tests"]
+exclude = [".venv"]
+# Names a framework reads. dispatch is Starlette middleware; the open nested-JSON change lives there.
+ignore_names = [
+    "log_level",
+    "model_config",
+    "_body",
+    "dispatch",
+    "export",
+    "shutdown",
+    "pytest_addoption",
+    "pytestmark",
+]
+ignore_decorators = [
+    "@app.get",
+    "@app.post",
+    "@app.put",
+    "@app.patch",
+    "@app.delete",
+    "@app.exception_handler",
+    "@server.tool",
+    "@server.resource",
+    "@pytest.fixture",
+]

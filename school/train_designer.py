@@ -184,7 +184,7 @@ class Deadline(TrainerCallback):
     def __init__(self, hours: float) -> None:
         self.end = time.perf_counter() + 3600 * hours
 
-    def on_step_end(self, args, state, control, **kwargs):
+    def on_step_end(self, _args, _state, control, **_kwargs):
         if time.perf_counter() > self.end:
             control.should_training_stop = True
         return control
@@ -257,7 +257,7 @@ def main() -> None:
     model.save_pretrained(args.out / "sft-model")
     tokenizer.save_pretrained(args.out / "sft-model")
 
-    def tunnel_reward(prompts, completions, task, log_metric=None, **_) -> list[float]:
+    def tunnel_reward(_prompts, completions, task, log_metric=None, **_) -> list[float]:
         texts = [c if isinstance(c, str) else c[0]["content"] for c in completions]
         rows = judged(drawn, bare, list(task), texts, args.tunnel)
         if log_metric:

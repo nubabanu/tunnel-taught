@@ -31,7 +31,7 @@ for line in sys.stdin:
         asked = json.loads(line)
         task = Task(**{**asked["task"], "cargos": tuple(map(tuple, asked["task"]["cargos"]))})
         found = designer.answer(model, tokens, task, asked["seed"], "cpu", max_time=SECONDS)
-    except Exception as error:
+    except Exception as error:  # noqa: BLE001
         traceback.print_exc()
         found = {"error": f"{type(error).__name__}: {error}"}
     print(json.dumps(found, default=float), file=answers, flush=True)

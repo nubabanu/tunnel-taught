@@ -25,7 +25,7 @@ def random_search(seed: int) -> Designer:
     """Draws every outline by chance from the shape family. The baseline every other designer has to beat."""
     rng = np.random.default_rng(seed)
 
-    def designer(task: Task, paper: str, turns: list[Turn]) -> str:
+    def designer(task: Task, _paper: str, _turns: list[Turn]) -> str:
         low, high = shapes.bounds(task.x_min, task.x_max)
         return json.dumps({"points": shapes.outline(rng.uniform(low, high), task.y_max)})
 
@@ -53,7 +53,7 @@ def desk(folder: Path, look: float = 1.0) -> Designer:
     except FileExistsError:
         raise FileExistsError(f"{folder} is already there. Every attempt needs a new desk of its own.") from None
 
-    def designer(task: Task, paper: str, turns: list[Turn]) -> str:
+    def designer(_task: Task, paper: str, turns: list[Turn]) -> str:
         number = len(turns) + 1
         lay(folder / f"question-{number}.txt", turns[-1].feedback if turns else paper)
         return settled(folder / f"answer-{number}.txt", look, folder / STOP)
@@ -142,7 +142,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     """A redirect is answered with its own HTTP error. Following it would send the key in the request's
     headers to whatever address the endpoint names, plain http included."""
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, _req, _fp, _code, _msg, _headers, _newurl):
         return None
 
 
@@ -158,7 +158,7 @@ def chat_model(url: str, model: str, key: str, timeout: float = 300.0, max_token
     the endpoint's reasoning_effort, for a model that at its default thinks past its whole answer length
     (DECISIONS.md, entry 28)."""
 
-    def designer(task: Task, paper: str, turns: list[Turn]) -> str:
+    def designer(_task: Task, paper: str, turns: list[Turn]) -> str:
         messages = school.conversation(paper, [turn.reply for turn in turns], [turn.feedback for turn in turns])
         length = {"max_tokens": max_tokens} if max_tokens else {}
         thinking = {"reasoning_effort": effort} if effort else {}

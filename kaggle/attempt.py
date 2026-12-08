@@ -41,7 +41,7 @@ def attempt(llm, number: int) -> dict:
     """The practice half of attempt `number` by `llm`, as a line for scripts/score_exam.py."""
     thinking = 0.0
 
-    def designer(task: Task, paper: str, turns: list[exam.Turn]) -> str:
+    def designer(_task: Task, paper: str, turns: list[exam.Turn]) -> str:
         nonlocal thinking
         start = time.perf_counter()
         # Kaggle's client sends seed 0 and temperature 0 unless told otherwise, and three attempts would be
@@ -56,7 +56,7 @@ def attempt(llm, number: int) -> dict:
     with kbench.chats.new(f"attempt {number}") as chat:
         try:
             outcome = exam.practise(Task(), designer, device=DEVICE, turns=turns)
-        except Exception as error:  # whatever the proxy's client raises; the line names it
+        except Exception as error:  # noqa: BLE001  whatever the proxy's client raises; the line names it
             # No "turns" in this line, so the board counts the attempt as lost.
             outcome = {"ok": False, "error": f"{type(error).__name__}: {error}",
                        "unfinished": [asdict(turn) for turn in turns]}

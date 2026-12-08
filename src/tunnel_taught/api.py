@@ -395,17 +395,17 @@ def create(
 
     @app.get("/v1/notes")
     def search(q: Annotated[str, Query(max_length=200)] = "") -> list[dict]:
-        return [{"source": p.source, "text": p.text} for _, p in notes.index().search(q, 3)]
+        return [{"source": p.source, "text": p.text} for _, p in notes.index().search(q, tools.SEARCHES)]
 
     @app.exception_handler(RequestValidationError)
-    async def invalid(request: Request, error: RequestValidationError) -> JSONResponse:
+    async def invalid(_request: Request, error: RequestValidationError) -> JSONResponse:
         # Where and what, never the input: an echoed NaN cannot be written as JSON and turned a 422 into a
         # 500 (found by scripts/attack_api.py on the live API), and nothing a caller sends comes back.
         detail = [{"loc": e.get("loc"), "msg": e.get("msg"), "type": e.get("type")} for e in error.errors()]
         return JSONResponse({"detail": detail}, 422)
 
     @app.exception_handler(Exception)
-    async def hidden(request: Request, error: Exception) -> JSONResponse:  # no stack trace leaves the server
+    async def hidden(_request: Request, _error: Exception) -> JSONResponse:  # no stack trace leaves the server
         return JSONResponse({"detail": "internal error"}, 500)
 
     return app

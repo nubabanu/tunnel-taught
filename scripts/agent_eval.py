@@ -63,7 +63,7 @@ def main() -> None:
                         "official_error": None if official.get("ok") else official.get("error"),
                         "outline": report.outline, "runs": report.runs, "blocked": report.blocked,
                         "tokens": report.tokens, "steps": report.steps, "trace": report.trace, "note": report.note}
-            except Exception as failure:
+            except Exception as failure:  # noqa: BLE001
                 row["error"] = f"{type(failure).__name__}: {failure}"[:300]
             row |= {"seconds": round(time.perf_counter() - start, 1),
                     "date": datetime.now(UTC).strftime("%Y-%m-%d"), "commit": commit}
