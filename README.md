@@ -560,4 +560,4 @@ task, and so is the taught model's: beyond eight held-out training tasks, it has
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+Apache-2.0. See [LICENSE](LICENSE).
