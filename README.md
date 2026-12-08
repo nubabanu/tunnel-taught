@@ -18,8 +18,11 @@ was trained, its results, the head start it had, and code to run it.
 ## What works today
 
 - **The judge** (`src/tunnel_taught`). A lattice Boltzmann solver in Python on NVIDIA Warp. It scores a
-  batch of shapes at once on a graphics card and falls back to the processor. It reproduces the
-  published cylinder benchmark and gives the same score for the same shape on any batch size.
+  batch of shapes at once on a graphics card and falls back to the processor. On the recorded
+  Schäfer–Turek cylinder check the two drag figures sit above the published bands; lift, peak lift
+  and the Strouhal number sit inside (`python scripts/validate_referee.py bands` reads
+  `results/benchmark_channel.jsonl` and does not run a 3D case). It gives the same score for the
+  same shape on any batch size.
 - **The tunnel in the browser** (`web`). The same method in TypeScript and WGSL on WebGPU, with a
   fallback that needs no graphics card. Draw a shape and get its drag in a few seconds.
 - **The official desk** (`space/`). The official judge as a web service on a free graphics card at
