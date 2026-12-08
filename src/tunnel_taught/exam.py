@@ -161,7 +161,7 @@ def replay(task: Task, practised: dict, budget: int = BUDGET, device: str | None
         if told != tells:
             raise ValueError(f"answer {len(turns)} was told {told!r} there and is told {tells!r} here")
 
-    def played_back(task: Task, paper: str, so_far: list[Turn]) -> str:  # `so_far` is `turns`
+    def played_back(_task: Task, _paper: str, so_far: list[Turn]) -> str:  # `so_far` is `turns`
         # Each answer is confirmed before the next reply is played. A difference can change how many
         # answers the attempt takes, and the error has to name the difference, not what follows from it.
         if so_far:

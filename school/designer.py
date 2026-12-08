@@ -62,7 +62,7 @@ def designer(model, tokenizer, seed: int) -> exam.Designer:
     """The model as a designer of the exam. An attempt's number is its seed, as for the models on Kaggle."""
     torch.manual_seed(seed)
 
-    def answer(task: Task, paper: str, turns: list[exam.Turn]) -> str:
+    def answer(_task: Task, paper: str, turns: list[exam.Turn]) -> str:
         chat = school.conversation(paper, [turn.reply for turn in turns], [turn.feedback for turn in turns])
         return answers(model, tokenizer, [render(tokenizer, chat)])[0]
 

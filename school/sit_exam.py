@@ -56,7 +56,7 @@ if __name__ == "__main__":
         turns: list[exam.Turn] = []
         try:
             outcome = exam.practise(Task(), timed, device=args.tunnel, turns=turns)
-        except Exception as error:  # the line names it, and the board counts the attempt as lost
+        except Exception as error:  # noqa: BLE001  the line names it, and the board counts the attempt as lost
             outcome = {"ok": False, "error": f"{type(error).__name__}: {error}",
                        "unfinished": [asdict(turn) for turn in turns]}
         # Home replays on a card of its own; which card of this machine ran the tunnel does not matter.

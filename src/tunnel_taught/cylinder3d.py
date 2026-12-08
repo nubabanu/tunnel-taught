@@ -253,12 +253,12 @@ def step(
             odd = odd_rate * (Real(0.5) * (h[a] - h[o]) - Real(0.5) * (feq_a - feq_o))
             dst[a, i, j, k] = h[a] - even - odd
             dst[o, i, j, k] = h[o] - even + odd
-        if wp.abs(fx) < Real(1.0e6):
+        if wp.abs(fx) >= Real(1.0e6) or wp.abs(fy) >= Real(1.0e6) or wp.abs(fz) >= Real(1.0e6):
+            unstable[0] = 1
+        else:
             wp.atomic_add(force, t, 0, wp.int64(wp.float64(fx) * FORCE_SCALE))
             wp.atomic_add(force, t, 1, wp.int64(wp.float64(fy) * FORCE_SCALE))
             wp.atomic_add(force, t, 2, wp.int64(wp.float64(fz) * FORCE_SCALE))
-        else:
-            unstable[0] = 1
 
 
 def channel_grid(cells_across_diameter: int) -> dict[str, Any]:
@@ -337,9 +337,14 @@ def _strouhal(cl: np.ndarray, umean: float, diameter_cells: float) -> tuple[floa
     return diameter_cells / (umean * period), period
 
 
+def _drag_scale(umean: float, diameter_cells: float, height_cells: float) -> float:
+    """Coefficient scale: 2 / (U_mean^2 * diameter * height), shared by the progress line and the summary."""
+    return 2.0 / (umean * umean * diameter_cells * height_cells)
+
+
 def _summarise(force: np.ndarray, umean: float, diameter_cells: float, height_cells: float) -> dict[str, Any]:
     """Drag, lift and Strouhal from the momentum-exchange history. Force is in lattice units."""
-    scale = 2.0 / (umean * umean * diameter_cells * height_cells)
+    scale = _drag_scale(umean, diameter_cells, height_cells)
     cd = force[:, 0] * scale
     cl = force[:, 1] * scale
     half = len(cd) // 2
@@ -454,7 +459,6 @@ def run_channel(
             reason = "unstable on the first step"
         else:
             src, dst = dst, src
-            ran = 1
             with wp.ScopedCapture() as capture:
                 force.zero_()
                 unstable.zero_()
@@ -477,7 +481,7 @@ def run_channel(
                 history.append(block_force)
                 ran = min(steps, done + block)
                 mean_rho, max_speed, min_rho = _monitor(src.numpy(), solid)
-                coeff = 2.0 / (umean**2 * diameter_cells * height_cells)
+                coeff = _drag_scale(umean, diameter_cells, height_cells)
                 drag_now = float(block_force[-1, 0] * coeff)
                 lift_now = float(block_force[-1, 1] * coeff)
                 blown = int(unstable.numpy()[0]) != 0

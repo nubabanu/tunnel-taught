@@ -38,8 +38,8 @@ def outline(params: np.ndarray, y_max: float, vertices: int = 64) -> list[list[f
 
 def bounds(x_min: float, x_max: float) -> tuple[np.ndarray, np.ndarray]:
     """Search box for the parameters, given the build box of a task."""
-    low = np.array([x_min, 0.3, 0.4, 0.5] + [0.0] * (2 * SERIES))
-    high = np.array([-0.3, x_max, 1.2, 1.5] + [1.0] * (2 * SERIES))
+    low = np.array([x_min, 0.3, 0.4, 0.5] + [0.0] * (PARAMETERS - 4))
+    high = np.array([-0.3, x_max, 1.2, 1.5] + [1.0] * (PARAMETERS - 4))
     return low, high
 
 

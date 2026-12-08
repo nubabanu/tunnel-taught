@@ -159,7 +159,6 @@ def score(names: list[str]) -> None:
 PENALTY = 10.0
 POPULATION, GENERATIONS = 16, 30
 AHMED = np.array(SHAPES["ahmed-25"][1])
-NACA = np.array(SHAPES["naca-0012-4deg"][1])
 NACA_AREA = geometry.body_area(OPEN, SHAPES["naca-0012-4deg"][1])
 
 
