@@ -210,6 +210,18 @@ class BodyLimit(BaseHTTPMiddleware):
                 if len(received) > BODY_BYTES:
                     return JSONResponse({"detail": f"the body may have at most {BODY_BYTES} bytes"}, 413)
             request._body = received  # starlette reads the cached body later
+            if request.headers.get("content-type", "").split(";")[0].strip().lower() == "application/json":
+                try:
+                    json.loads(received)
+                except RecursionError:
+                    # FastAPI turns this into 400 and the message is a string. The tests require 422,
+                    # and the error must not echo the caller's body.
+                    return JSONResponse(
+                        {"detail": [{"loc": ["body"], "msg": "JSON decode error", "type": "json_invalid"}]},
+                        422,
+                    )
+                except json.JSONDecodeError:
+                    pass
         return await call_next(request)
 
 
