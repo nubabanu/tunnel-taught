@@ -541,9 +541,11 @@ def run_channel(
             reason = "unstable on the first step"
         else:
             src, dst = dst, src
-            with wp.ScopedCapture() as capture:
+
+            def launch_block() -> None:
                 force.zero_()
                 unstable.zero_()
+                nonlocal src, dst
                 for t in range(block):
                     wp.launch(
                         step,
@@ -552,6 +554,15 @@ def run_channel(
                         outputs=[dst, force, unstable],
                     )
                     src, dst = dst, src
+
+            graph = None
+            try:
+                with wp.ScopedCapture() as capture:
+                    launch_block()
+                graph = capture.graph
+            except RuntimeError:
+                # ZLUDA on this Radeon accepts the kernel and refuses CUDA graphs.
+                graph = None
             # The warmup step is not in the captured block. Keep its force, which is still in the buffer
             # from before the capture zeroed the next block: it was overwritten. Re-read is impossible.
             # The dropped warmup step is one step at the start; the recorded history is the captured run.
@@ -559,7 +570,14 @@ def run_channel(
             stride = max(1, int(monitor_stride))
             mean_rho, max_speed, min_rho = 1.0, 0.0, 1.0
             for blocks_done, done in enumerate(range(0, steps, block), start=1):
-                wp.capture_launch(capture.graph)
+                if graph is not None:
+                    try:
+                        wp.capture_launch(graph)
+                    except RuntimeError:
+                        graph = None
+                        launch_block()
+                else:
+                    launch_block()
                 wp.synchronize()
                 block_force = force.numpy().copy() / 2.0**FORCE_BITS
                 history.append(block_force)

@@ -2486,3 +2486,16 @@ no Strouhal number, and Table 7 does not ask for one. `benchmark_passed` is true
 What is still open: case 3D-2Z. A Re 100 run at ten cells and peak speed 0.05 left the stable range
 by step 800 (the viscosity is too thin for that spacing). This machine has no CUDA driver, so the T4
 and L4 speeds in issue 42 are not in this file. Issue 42 stays open until 3D-2Z is inside its interval.
+
+## 55. The Radeon runs the 3D solver through ZLUDA
+
+This machine has no NVIDIA card. It has an AMD Radeon RX 6950 XT, and ZLUDA's `nvcuda.dll` makes Warp
+see that card as a CUDA device. Two details decide whether a kernel actually runs. The integrated
+Radeon has to be hidden (`CUDA_VISIBLE_DEVICES` pointing at the 6950 XT only); if Warp also opens the
+integrated chip, the HIP driver crashes. CUDA graphs are refused (error 801), so the solver launches
+each step itself when capture fails. Warp 1.20, built on CUDA 13.4, cannot compile through this ZLUDA.
+Warp 1.19 built on CUDA 12.9 can, with the ZLUDA build that reports driver 13.0.
+
+The timed run is the same 250 by 41 by 41 grid as entry 54, one cylinder, 800 steps after a short
+warmup: 0.84 seconds, 401 million cell updates a second. File:
+`results/cylinder3d_speed_6950xt.json`. Batch size 1. This is not the T4 or the L4 that issue 42 names.
