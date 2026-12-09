@@ -167,14 +167,15 @@ would be wrong. The two cloud cards timed the second judge
     uv run --group study python scripts/winners_curse.py rescore < results/winners_curse_search.jsonl > results/winners_curse.json
     uv run --group study python scripts/winners_curse.py table < results/winners_curse.json   # the table of the second finding
     cat results/reward_hacking/rescore-*.jsonl | uv run python scripts/reward_hacking.py table   # the sixth finding
-    uv run python scripts/cylinder3d_coarse.py   # coarse 3D cylinder; overwrites results/cylinder3d_coarse.json
+    uv run python scripts/cylinder3d_curved.py   # Bouzidi 3D cylinder; writes results/cylinder3d_curved.json
 
 ## Limits
 
-The 3D file is one coarse run of Schaefer and Turek case 3D-1Z on a 152 by 25 by 25 grid, halfway
-bounce-back, on the processor (`results/cylinder3d_coarse.json`, entry 52). Drag 6.286 and lift 0.556
-both sit above the published intervals. The lift did not repeat, so the run produced no Strouhal number.
-This is a coarse run, not a passed 3D benchmark, and issue 42 stays open.
+The 3D files are two processor runs of Schaefer and Turek case 3D-1Z on a 152 by 25 by 25 grid.
+Halfway bounce-back (`results/cylinder3d_coarse.json`, entry 52) gave drag 6.286 and lift 0.556, both
+above the published intervals. The Bouzidi cylinder (`results/cylinder3d_curved.json`, entry 53) brings
+drag to 6.204, inside 6.05 to 6.25, and leaves lift at 0.487, above 0.008 to 0.010. Neither run repeated
+a lift period, so neither produced a Strouhal number. Issue 42 stays open.
 
 ## The first finding: where the body sits on the grid
 

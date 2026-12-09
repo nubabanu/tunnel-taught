@@ -4,10 +4,21 @@ import json
 import math
 from pathlib import Path
 
-from tunnel_taught.cylinder3d import classify_run, lattice_ok, run_channel
+import numpy as np
+
+from tunnel_taught.cylinder3d import (
+    CX_H,
+    CY_H,
+    CZ_H,
+    channel_grid,
+    classify_run,
+    lattice_ok,
+    run_channel,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 RECORD = ROOT / "results" / "cylinder3d_coarse.json"
+CURVED = ROOT / "results" / "cylinder3d_curved.json"
 
 
 def test_lattice_is_d3q19() -> None:
@@ -53,6 +64,59 @@ def test_recorded_coarse_run_is_not_a_passed_benchmark() -> None:
     assert record["strouhal"] is None
     assert record["drag_mean"] > by_name["drag"]["high"]
     assert record["lift_mean"] > by_name["lift"]["high"]
+
+
+def test_recorded_curved_run_puts_drag_inside_and_lift_outside() -> None:
+    record = json.loads(CURVED.read_text(encoding="utf-8"))
+    coarse = json.loads(RECORD.read_text(encoding="utf-8"))
+    assert record["stable"] is True
+    assert record["benchmark_passed"] is False
+    assert record["issue_42_open"] is True
+    assert record["walls"].startswith("Bouzidi")
+    assert record["grid"]["nx"] == coarse["grid"]["nx"]
+    assert record["grid"]["ny"] == coarse["grid"]["ny"]
+    assert record["grid"]["nz"] == coarse["grid"]["nz"]
+    report = classify_run(record)
+    assert report["benchmark_passed"] is False
+    by_name = {row["name"]: row for row in report["figures"]}
+    assert by_name["drag"]["side"] == "inside"
+    assert by_name["lift"]["side"] == "above"
+    assert by_name["strouhal"]["side"] == "not_measured"
+    assert record["drag_mean"] == by_name["drag"]["value"]
+    assert record["lift_mean"] == by_name["lift"]["value"]
+
+
+def test_curved_wall_meets_the_cylinder() -> None:
+    grid = channel_grid(8)
+    wall = grid["wall"]
+    assert wall.shape[0] == 19
+    assert wall.shape[1:] == (grid["nx"], grid["ny"], grid["nz"])
+    assert float(wall.min()) >= 0.0
+    assert float(wall.max()) <= 1.0
+    assert np.any((wall > 0.0) & (wall < 1.0))
+    # The cylinder does not depend on z, so every spanwise plane has the same fractions.
+    assert np.allclose(wall[:, :, :, 0], wall[:, :, :, -1])
+    dx = grid["dx"]
+    i = int(round((0.5 + 0.05 + 0.6 * dx) / dx - 0.5))
+    j = int(round(0.2 / dx - 0.5))
+    # Direction 2 points toward decreasing x, into the cylinder from a cell just outside it.
+    assert 0.0 < wall[2, i, j, 0] <= 1.0
+    # Every fluid cell whose neighbour is solid has a wall fraction on the link that joins them.
+    solid = grid["solid"][:, :, 0] > 0
+    nx, ny = solid.shape
+    for direction in range(1, 19):
+        cx, cy, cz = CX_H[direction], CY_H[direction], CZ_H[direction]
+        if cz != 0 and cx == 0 and cy == 0:
+            continue
+        for i in range(nx):
+            for j in range(ny):
+                if solid[i, j]:
+                    continue
+                ni, nj = i + cx, j + cy
+                if not (0 <= ni < nx and 0 <= nj < ny) or not solid[ni, nj]:
+                    continue
+                # The kernel reads wall[opposite of the unknown population], which is this direction.
+                assert wall[direction, i, j, 0] > 0.0
 
 
 def test_smaller_grid_runs() -> None:

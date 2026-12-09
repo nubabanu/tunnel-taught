@@ -2443,3 +2443,27 @@ A Re 100 attempt on this same coarse grid left the stable range. No force from t
 
 Six cells and staircased walls are not the benchmark grid. This is a coarse run, not a passed 3D
 benchmark. Issue 42 stays open.
+
+## 53. A Bouzidi cylinder: the drag enters the band, the lift does not
+
+The staircase of entry 52 puts the wall halfway between cell centres. The 2D tunnel does not: it places
+the wall on the outline with Bouzidi interpolation (entry 2). The 3D cylinder now does the same. A link
+that meets the circle stores the fraction of the step from the cell centre to the surface. Below one
+half, and only when the next node away from the wall is fluid, the unknown population is the same linear
+mix as in 2D. Otherwise the fraction is raised to one half. The channel walls stay halfway bounce-back
+at the boundary of the grid. The force is the 2D exchange: the population that left toward the wall plus
+the one that comes back, with the rest weights left out.
+
+Same grid, same speed, same two flow-throughs, again on the processor. Script:
+`python scripts/cylinder3d_curved.py`. File: `results/cylinder3d_curved.json`.
+
+Drag 6.204, inside Table 7's 6.05 to 6.25. Lift 0.487, still above 0.008 to 0.010. The spanwise force
+averages to zero, and the lift still has no repeated period. Putting the same cylinder on the channel's
+centre line, for 1,200 steps only, gave a lift of about 10 to the minus 13, so the side force is the
+offset and not a sum that leans one way. Six cells across the diameter are enough for the drag and not
+for the lift. A mesh that coarse has missed this lift before (a Q2-Q1 run at a similar count sat at
+0.432 while its drag was already near the band). No finer grid was run: at 6 cells the processor took
+about three minutes, and the cells grow with the cube of the diameter.
+
+Issue 42 stays open. The steady lift is outside its interval, Re 100 was not kept, and there is no T4
+or L4 speed in this file.
