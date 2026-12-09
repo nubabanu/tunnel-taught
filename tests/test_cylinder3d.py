@@ -86,6 +86,23 @@ def test_recorded_curved_run_puts_drag_inside_and_lift_outside() -> None:
     assert record["lift_mean"] == by_name["lift"]["value"]
 
 
+def test_steady_ten_cell_run_is_inside_both_bands() -> None:
+    record = json.loads((ROOT / "results" / "cylinder3d_3d-1z_n10.json").read_text(encoding="utf-8"))
+    assert record["stable"] is True
+    assert record["benchmark_passed"] is True
+    assert record["reynolds"] == 20.0
+    assert record["umax_lattice"] == 0.04
+    report = classify_run(record)
+    assert report["case"] == "3D-1Z"
+    assert report["benchmark_passed"] is True
+    assert report["outside"] == []
+    by_name = {row["name"]: row for row in report["figures"]}
+    assert by_name["drag"]["side"] == "inside"
+    assert by_name["lift"]["side"] == "inside"
+    assert record["drag_mean"] == by_name["drag"]["value"]
+    assert record["lift_mean"] == by_name["lift"]["value"]
+
+
 def test_curved_wall_meets_the_cylinder() -> None:
     grid = channel_grid(8)
     wall = grid["wall"]

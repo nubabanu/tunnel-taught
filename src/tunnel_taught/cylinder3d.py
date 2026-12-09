@@ -462,6 +462,7 @@ def run_channel(
     damping_diameters: float = 3.0,
     device: str = "cpu",
     progress: bool = False,
+    monitor_stride: int = 1,
 ) -> dict[str, Any]:
     """Run the cylinder. Drag and lift are coefficients from the momentum exchanged with the body.
 
@@ -546,18 +547,23 @@ def run_channel(
             # from before the capture zeroed the next block: it was overwritten. Re-read is impossible.
             # The dropped warmup step is one step at the start; the recorded history is the captured run.
             ran = 0
-            for done in range(0, steps, block):
+            stride = max(1, int(monitor_stride))
+            mean_rho, max_speed, min_rho = 1.0, 0.0, 1.0
+            for blocks_done, done in enumerate(range(0, steps, block), start=1):
                 wp.capture_launch(capture.graph)
                 wp.synchronize()
                 block_force = force.numpy().copy() / 2.0**FORCE_BITS
                 history.append(block_force)
                 ran = min(steps, done + block)
-                mean_rho, max_speed, min_rho = _monitor(src.numpy(), solid)
+                # Copying every population each block dominates a fine grid. The force is tiny.
+                check = blocks_done % stride == 0 or ran >= steps
+                blown = int(unstable.numpy()[0]) != 0
                 coeff = _drag_scale(umean, diameter_cells, height_cells)
                 drag_now = float(block_force[-1, 0] * coeff)
                 lift_now = float(block_force[-1, 1] * coeff)
-                blown = int(unstable.numpy()[0]) != 0
-                if progress:
+                if check or blown:
+                    mean_rho, max_speed, min_rho = _monitor(src.numpy(), solid)
+                if progress and check:
                     print(
                         f"step {ran} drag {drag_now:.4f} lift {lift_now:.4f} speed {max_speed:.4f} "
                         f"rho {min_rho:.4f}..{mean_rho:.4f}",

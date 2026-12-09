@@ -2465,5 +2465,24 @@ for the lift. A mesh that coarse has missed this lift before (a Q2-Q1 run at a s
 0.432 while its drag was already near the band). No finer grid was run: at 6 cells the processor took
 about three minutes, and the cells grow with the cube of the diameter.
 
-Issue 42 stays open. The steady lift is outside its interval, Re 100 was not kept, and there is no T4
-or L4 speed in this file.
+Issue 42 stays open on this file. The steady lift is outside its interval. The finer grid is entry 54.
+
+## 54. Ten cells and a slower inlet: 3D-1Z is inside both bands
+
+Entry 53 used six cells and a peak lattice speed of 0.08. The drag was already inside the band and the
+lift was not, because the 0.005 offset of the cylinder is a third of a cell. Ten cells across the
+diameter makes that offset half a cell. On that grid, still at peak speed 0.08, the lift settled near
+0.0094, inside 0.008 to 0.010, and the drag settled near 6.32, just above 6.25. The extra drag is the
+compressibility of a lattice speed 0.08. The same grid at peak speed 0.04, 1.6 flow-throughs, on the
+processor, is the run that counts.
+
+Script: `python scripts/cylinder3d_case.py 20 10 1.6 0.04`. File:
+`results/cylinder3d_3d-1z_n10.json`. Grid 250 by 41 by 41, exactly 10 cells across the diameter,
+22,500 steps, 1,697 seconds, 5.57 million cell updates a second.
+
+Drag 6.243, inside 6.05 to 6.25. Lift 0.00951, inside 0.008 to 0.010. The flow is steady, so there is
+no Strouhal number, and Table 7 does not ask for one. `benchmark_passed` is true for this case.
+
+What is still open: case 3D-2Z. A Re 100 run at ten cells and peak speed 0.05 left the stable range
+by step 800 (the viscosity is too thin for that spacing). This machine has no CUDA driver, so the T4
+and L4 speeds in issue 42 are not in this file. Issue 42 stays open until 3D-2Z is inside its interval.

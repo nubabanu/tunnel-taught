@@ -168,14 +168,17 @@ would be wrong. The two cloud cards timed the second judge
     uv run --group study python scripts/winners_curse.py table < results/winners_curse.json   # the table of the second finding
     cat results/reward_hacking/rescore-*.jsonl | uv run python scripts/reward_hacking.py table   # the sixth finding
     uv run python scripts/cylinder3d_curved.py   # Bouzidi 3D cylinder; writes results/cylinder3d_curved.json
+    uv run python scripts/cylinder3d_case.py 20 10 1.6 0.04   # 3D-1Z inside both bands
 
 ## Limits
 
-The 3D files are two processor runs of Schaefer and Turek case 3D-1Z on a 152 by 25 by 25 grid.
-Halfway bounce-back (`results/cylinder3d_coarse.json`, entry 52) gave drag 6.286 and lift 0.556, both
-above the published intervals. The Bouzidi cylinder (`results/cylinder3d_curved.json`, entry 53) brings
-drag to 6.204, inside 6.05 to 6.25, and leaves lift at 0.487, above 0.008 to 0.010. Neither run repeated
-a lift period, so neither produced a Strouhal number. Issue 42 stays open.
+The 3D steady case passes on a finer grid. Schaefer and Turek 3D-1Z, ten cells across the diameter,
+inlet peak 0.04, on the processor (`results/cylinder3d_3d-1z_n10.json`, entry 54): drag 6.243 and lift
+0.00951, both inside Table 7. The coarser files stay as the record of what failed. Halfway bounce-back
+on 152 by 25 by 25 (`results/cylinder3d_coarse.json`, entry 52) put both figures above the intervals.
+Bouzidi on that same grid (`results/cylinder3d_curved.json`, entry 53) put the drag inside and left the
+lift at 0.487. Case 3D-2Z is not inside its interval yet, and this machine has no CUDA device, so there
+is no T4 or L4 speed. Issue 42 stays open.
 
 ## The first finding: where the body sits on the grid
 
