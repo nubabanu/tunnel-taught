@@ -2499,3 +2499,17 @@ Warp 1.19 built on CUDA 12.9 can, with the ZLUDA build that reports driver 13.0.
 The timed run is the same 250 by 41 by 41 grid as entry 54, one cylinder, 800 steps after a short
 warmup: 0.84 seconds, 401 million cell updates a second. File:
 `results/cylinder3d_speed_6950xt.json`. Batch size 1. This is not the T4 or the L4 that issue 42 names.
+
+## 56. Re 100 stays up, and the wake does not shed
+
+Coarser Re 100 runs left the stable range during startup. On the 6950 XT, through the same ZLUDA path as
+entry 55, 32 cells across the diameter is enough to finish. The inlet is brought up over the first 0.4
+of a flow-through. A negative Bouzidi extrapolation is replaced by halfway bounce-back; turning that
+replacement off did not change the settled force. Four flow-throughs, 89,888 steps, 4,295 seconds.
+File: `results/cylinder3d_3d-2z_n32.json`.
+
+Over the second half the drag sits between 3.354 and 3.390, so the maximum is 3.390, above Table 9's
+3.29 to 3.31. The lift sits between -0.00490 and -0.00439, so its maximum is -0.00439, above -0.011 to
+-0.008. The lift does not cross its mean in a repeated period, so there is no Strouhal number. The
+discrete wake on this grid is steady. Issue 42 stays open on these three figures. Case 3D-1Z, entry 54,
+is the one that passes.

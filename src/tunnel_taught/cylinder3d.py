@@ -147,9 +147,11 @@ def step(
     src: wp.array4d[Real],
     solid: wp.array3d[wp.uint8],
     inlet: wp.array2d[Real],
+    ramp: wp.array[Real],
     wall: wp.array4d[Real],
     om_p: wp.array[Real],
     om_m: wp.array[Real],
+    clip: Real,
     t: int,
     dst: wp.array4d[Real],
     force: wp.array2d[wp.int64],
@@ -182,11 +184,13 @@ def step(
                     bk = k + CZ[q]
                     if bi >= 0 and bi < nx and bj >= 0 and bj < ny and bk >= 0 and bk < nz:
                         behind = src[o, bi, bj, bk]
-                        h[q] = Real(2.0) * qw * out + (Real(1.0) - Real(2.0) * qw) * behind
+                        guessed = Real(2.0) * qw * out + (Real(1.0) - Real(2.0) * qw) * behind
                     else:
-                        h[q] = out
+                        guessed = out
                 else:
-                    h[q] = (out + (Real(2.0) * qw - Real(1.0)) * src[q, i, j, k]) / (Real(2.0) * qw)
+                    guessed = (out + (Real(2.0) * qw - Real(1.0)) * src[q, i, j, k]) / (Real(2.0) * qw)
+                # clip >= 1 replaces a negative extrapolation with halfway bounce-back.
+                h[q] = guessed if guessed >= Real(0.0) or clip < Real(0.5) else out
                 # Same exchange as the 2D tunnel, which stores populations as the distance from the rest
                 # weight. The weight part is kept out: on this grid it is as large as the physical lift.
                 fx += Real(CX[o]) * (out - W[o] + h[q] - W[q])
@@ -207,7 +211,7 @@ def step(
     if i == 0:
         # Fixed velocity. Transverse speed is zero; the correction removes the momentum the
         # streamed populations still carry in y and z.
-        ux = inlet[j, k]
+        ux = inlet[j, k] * ramp[0]
         rho_in = (
             h[0] + h[3] + h[4] + h[5] + h[6] + h[15] + h[16] + h[17] + h[18]
             + Real(2.0) * (h[2] + h[8] + h[10] + h[12] + h[14])
@@ -472,6 +476,8 @@ def run_channel(
     device: str = "cpu",
     progress: bool = False,
     monitor_stride: int = 1,
+    ramp_flow_throughs: float = 1.0,
+    clip_negative: bool = True,
 ) -> dict[str, Any]:
     """Run the cylinder. Drag and lift are coefficients from the momentum exchanged with the body.
 
@@ -523,6 +529,11 @@ def run_channel(
         dst = wp.zeros_like(src)
         solid_d = wp.array(np.ascontiguousarray(solid), dtype=wp.uint8)
         inlet_d = wp.array(np.ascontiguousarray(profile), dtype=Real)
+        ramp_d = wp.ones(1, dtype=Real)
+        clip_value = 1.0 if clip_negative else 0.0
+        ramp_steps = int(round(ramp_flow_throughs * nx / umean)) if reynolds >= 50.0 else 0
+        if ramp_steps:
+            ramp_d.fill_(0.0)
         wall_d = wp.array(np.ascontiguousarray(grid["wall"]), dtype=Real)
         even_d = wp.array(np.ascontiguousarray(om_p), dtype=Real)
         odd_d = wp.array(np.ascontiguousarray(om_m), dtype=Real)
@@ -532,7 +543,7 @@ def run_channel(
         wp.launch(
             step,
             dim=(nx, ny, nz),
-            inputs=[src, solid_d, inlet_d, wall_d, even_d, odd_d, 0],
+            inputs=[src, solid_d, inlet_d, ramp_d, wall_d, even_d, odd_d, clip_value, 0],
             outputs=[dst, force, unstable],
         )
         wp.synchronize()
@@ -550,19 +561,20 @@ def run_channel(
                     wp.launch(
                         step,
                         dim=(nx, ny, nz),
-                        inputs=[src, solid_d, inlet_d, wall_d, even_d, odd_d, t],
+                        inputs=[src, solid_d, inlet_d, ramp_d, wall_d, even_d, odd_d, clip_value, t],
                         outputs=[dst, force, unstable],
                     )
                     src, dst = dst, src
 
             graph = None
-            try:
-                with wp.ScopedCapture() as capture:
-                    launch_block()
-                graph = capture.graph
-            except RuntimeError:
-                # ZLUDA on this Radeon accepts the kernel and refuses CUDA graphs.
-                graph = None
+            # A ramp has to change between blocks, and ZLUDA refuses CUDA graphs (error 801).
+            if not ramp_steps:
+                try:
+                    with wp.ScopedCapture() as capture:
+                        launch_block()
+                    graph = capture.graph
+                except RuntimeError:
+                    graph = None
             # The warmup step is not in the captured block. Keep its force, which is still in the buffer
             # from before the capture zeroed the next block: it was overwritten. Re-read is impossible.
             # The dropped warmup step is one step at the start; the recorded history is the captured run.
@@ -570,6 +582,8 @@ def run_channel(
             stride = max(1, int(monitor_stride))
             mean_rho, max_speed, min_rho = 1.0, 0.0, 1.0
             for blocks_done, done in enumerate(range(0, steps, block), start=1):
+                if ramp_steps:
+                    ramp_d.fill_(min(1.0, ran / ramp_steps))
                 if graph is not None:
                     try:
                         wp.capture_launch(graph)

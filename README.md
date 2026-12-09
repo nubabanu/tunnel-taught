@@ -177,7 +177,9 @@ inlet peak 0.04, on the processor (`results/cylinder3d_3d-1z_n10.json`, entry 54
 0.00951, both inside Table 7. The coarser files stay as the record of what failed. Halfway bounce-back
 on 152 by 25 by 25 (`results/cylinder3d_coarse.json`, entry 52) put both figures above the intervals.
 Bouzidi on that same grid (`results/cylinder3d_curved.json`, entry 53) put the drag inside and left the
-lift at 0.487. Case 3D-2Z is not inside its interval yet. On the RX 6950 XT, through ZLUDA, one
+lift at 0.487. Case 3D-2Z on a 799 by 131 by 131 grid stayed stable for four flow-throughs and did
+not shed (`results/cylinder3d_3d-2z_n32.json`, entry 56): drag max 3.390 against 3.29 to 3.31, lift max
+-0.00439 against -0.011 to -0.008, and no Strouhal number. On the RX 6950 XT, through ZLUDA, one
 cylinder runs at 401 million cell updates a second (`results/cylinder3d_speed_6950xt.json`, entry 55).
 That card is not a T4 or an L4. Issue 42 stays open.
 
