@@ -331,7 +331,16 @@ def cylinder_wall(nx: int, ny: int, nz: int, dx: float) -> tuple[np.ndarray, np.
         distance = np.where(close & ~behind_ok, 0.5, distance)
         wall[direction] = distance
     solid = np.repeat(inside[:, :, None], nz, axis=2).astype(np.uint8)
-    return np.repeat(wall[:, :, :, None], nz, axis=3), solid
+    full = np.repeat(wall[:, :, :, None], nz, axis=3)
+    # A link with a z-component reads the node one step off the end plane. That node does not
+    # exist, so the fraction is raised to 1/2, which is halfway bounce-back and needs no neighbour.
+    for direction, cz in enumerate(CZ_H):
+        if cz == 0:
+            continue
+        end = 0 if cz > 0 else nz - 1
+        plane = full[direction, :, :, end]
+        full[direction, :, :, end] = np.where((plane > 0.0) & (plane < 0.5), 0.5, plane)
+    return full, solid
 
 
 def channel_grid(cells_across_diameter: int) -> dict[str, Any]:

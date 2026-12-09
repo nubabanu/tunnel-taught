@@ -111,8 +111,15 @@ def test_curved_wall_meets_the_cylinder() -> None:
     assert float(wall.min()) >= 0.0
     assert float(wall.max()) <= 1.0
     assert np.any((wall > 0.0) & (wall < 1.0))
-    # The cylinder does not depend on z, so every spanwise plane has the same fractions.
-    assert np.allclose(wall[:, :, :, 0], wall[:, :, :, -1])
+    # In-plane links are the same on every spanwise plane. A link that steps off the end
+    # plane cannot keep a fraction below 1/2 there: the node behind it is outside the grid.
+    for direction, cz in enumerate(CZ_H):
+        if cz == 0:
+            assert np.allclose(wall[direction, :, :, 0], wall[direction, :, :, -1])
+        else:
+            end = 0 if cz > 0 else wall.shape[3] - 1
+            end_plane = wall[direction, :, :, end]
+            assert not np.any((end_plane > 0.0) & (end_plane < 0.5))
     dx = grid["dx"]
     i = int(round((0.5 + 0.05 + 0.6 * dx) / dx - 0.5))
     j = int(round(0.2 / dx - 0.5))
