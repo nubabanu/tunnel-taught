@@ -30,8 +30,14 @@ from tunnel_taught.cylinder3d import run_channel
 wp.init()
 device = wp.get_device("cuda")
 # One compile, then the timed run. One cylinder, so the batch size is 1.
-run_channel(reynolds=20.0, cells_across_diameter=10, umax_lattice=0.04, steps=200, device="cuda", monitor_stride=50)
-timed = run_channel(reynolds=20.0, cells_across_diameter=10, umax_lattice=0.04, steps=2000, device="cuda", monitor_stride=50)
+run_channel(
+    reynolds=20.0, cells_across_diameter=10, umax_lattice=0.04,
+    steps=200, device="cuda", monitor_stride=50,
+)
+timed = run_channel(
+    reynolds=20.0, cells_across_diameter=10, umax_lattice=0.04,
+    steps=2000, device="cuda", monitor_stride=50,
+)
 print(json.dumps({
     "device": str(device),
     "batch_size": 1,
