@@ -89,5 +89,5 @@
   },
   "coarse_run": false,
   "benchmark_passed": true,
-  "issue_42_open": false
+  "issue_42_open": true
 }

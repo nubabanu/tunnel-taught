@@ -2507,6 +2507,7 @@ entry 55, 32 cells across the diameter is enough to finish. The inlet is brought
 of a flow-through. A negative Bouzidi extrapolation is replaced by halfway bounce-back; turning that
 replacement off did not change the settled force. Four flow-throughs, 89,888 steps, 4,295 seconds.
 File: `results/cylinder3d_3d-2z_n32.json`.
+Command: `uv run python scripts/cylinder3d_case.py 100 32 4.0 0.08 --damping-diameters 8.0 --device cuda:0 --ramp-flow-throughs 0.4 --no-clip-negative --overwrite-fixture`.
 
 Over the second half the drag sits between 3.354 and 3.390, so the maximum is 3.390, above Table 9's
 3.29 to 3.31. The lift sits between -0.00490 and -0.00439, so its maximum is -0.00439, above -0.011 to

@@ -92,6 +92,8 @@ def lattice_ok() -> bool:
 def _side(value: float | None, band: tuple[float, float] | None) -> str:
     if value is None or band is None:
         return "not_measured"
+    if not math.isfinite(value):
+        return "non_finite"
     low, high = band
     if value > high:
         return "above"
@@ -129,7 +131,7 @@ def classify_run(record: dict[str, Any]) -> dict[str, Any]:
             }
         )
     inside = [row["name"] for row in figures if row["side"] == "inside"]
-    outside = [row["name"] for row in figures if row["side"] in ("above", "below")]
+    outside = [row["name"] for row in figures if row["side"] in ("above", "below", "non_finite")]
     required = {"drag", "lift"} if float(record["reynolds"]) < 50.0 else {"drag", "lift", "strouhal"}
     passed = required <= set(inside) and not outside
     return {
@@ -173,8 +175,12 @@ def step(
             h[0] = src[0, i, j, k]
         else:
             o = OPP[q]
+            ii = i - CX[q]
+            jj = j - CY[q]
+            kk = k - CZ[q]
+            outside = ii < 0 or ii >= nx or jj < 0 or jj >= ny or kk < 0 or kk >= nz
             qw = wall[o, i, j, k]
-            if qw > Real(0.0):
+            if qw > Real(0.0) and (not outside or qw <= Real(0.5)):
                 # Bouzidi: q is the fraction of the link from this cell to the cylinder.
                 # q = 1/2 is halfway bounce-back. The momentum is the same exchange as the 2D tunnel.
                 out = src[o, i, j, k]
@@ -197,10 +203,6 @@ def step(
                 fy += Real(CY[o]) * (out - W[o] + h[q] - W[q])
                 fz += Real(CZ[o]) * (out - W[o] + h[q] - W[q])
             else:
-                ii = i - CX[q]
-                jj = j - CY[q]
-                kk = k - CZ[q]
-                outside = ii < 0 or ii >= nx or jj < 0 or jj >= ny or kk < 0 or kk >= nz
                 hit = outside
                 if not outside:
                     hit = solid[ii, jj, kk] == wp.uint8(CYLINDER)
@@ -681,12 +683,13 @@ def run_channel(
         "strouhal": None if published["strouhal"] is None else list(published["strouhal"]),
     }
     out["comparison"] = classify_run(out)
-    settled = ran >= nx
+    settled = ran * umean >= nx
     required = {"drag", "lift"} if reynolds < 50.0 else {"drag", "lift", "strouhal"}
     passed = settled and required <= set(out["comparison"]["inside"]) and not out["comparison"]["outside"]
     out["coarse_run"] = not passed
     out["benchmark_passed"] = passed
-    out["issue_42_open"] = not passed
+    # Issue 42 requires both 3D-1Z and 3D-2Z to pass; one case cannot close it.
+    out["issue_42_open"] = True
     if passed:
         out["limits"] = (
             "Bouzidi cylinder on this grid. Drag and lift"

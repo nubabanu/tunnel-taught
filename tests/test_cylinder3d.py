@@ -90,6 +90,7 @@ def test_steady_ten_cell_run_is_inside_both_bands() -> None:
     record = json.loads((ROOT / "results" / "cylinder3d_3d-1z_n10.json").read_text(encoding="utf-8"))
     assert record["stable"] is True
     assert record["benchmark_passed"] is True
+    assert record["issue_42_open"] is True
     assert record["reynolds"] == 20.0
     assert record["umax_lattice"] == 0.04
     report = classify_run(record)
@@ -176,3 +177,66 @@ def test_smaller_grid_runs() -> None:
     assert result["grid"]["nx"] < recorded["grid"]["nx"]
     assert result["grid"]["ny"] < recorded["grid"]["ny"]
     assert result["grid"]["nz"] < recorded["grid"]["nz"]
+
+
+def test_classify_run_rejects_non_finite_measurements() -> None:
+    report = classify_run({"reynolds": 20.0, "drag_mean": float("nan"), "lift_mean": 0.009})
+    assert report["benchmark_passed"] is False
+    assert report["coarse_run"] is True
+    assert "drag" in report["outside"]
+    by_name = {row["name"]: row for row in report["figures"]}
+    assert by_name["drag"]["side"] == "non_finite"
+    assert by_name["lift"]["side"] == "inside"
+
+
+def test_channel_wall_takes_precedence_over_farther_cylinder_intersection() -> None:
+    import warp as wp
+
+    from tunnel_taught.cylinder3d import OPP_H, W_H, Real, step
+
+    # Tiny 3x3x2 fluid grid with no cylinder cells, one synthetic link on k=0
+    # pointing out through z=0 (cz=-1) whose cylinder wall fraction exceeds 0.5.
+    nx, ny, nz = 3, 3, 2
+    out_dir = next(d for d in range(1, 19) if CZ_H[d] == -1 and CX_H[d] != 0)
+    in_dir = OPP_H[out_dir]
+    src_np = np.zeros((19, nx, ny, nz), dtype=np.float64)
+    for q, w in enumerate(W_H):
+        src_np[q] = w
+    # Perturb the outgoing population on (1, 1, 0) so bounce-back vs Bouzidi differ.
+    src_np[out_dir, 1, 1, 0] = W_H[out_dir] + 0.05
+    wall_np = np.zeros((19, nx, ny, nz), dtype=np.float64)
+    wall_np[out_dir, 1, 1, 0] = 0.75
+
+    solid_np = np.zeros((nx, ny, nz), dtype=np.uint8)
+    inlet_np = np.zeros((ny, nz), dtype=np.float64)
+    ramp_np = np.zeros(1, dtype=np.float64)
+    om_np = np.ones(nx, dtype=np.float64)
+    force_np = np.zeros((1, 3), dtype=np.int64)
+    unstable_np = np.zeros(1, dtype=np.int32)
+
+    src = wp.array(src_np, dtype=Real, device="cpu")
+    dst = wp.zeros_like(src)
+    force = wp.array(force_np, dtype=wp.int64, device="cpu")
+    wp.launch(
+        step,
+        dim=(nx, ny, nz),
+        inputs=[
+            src,
+            wp.array(solid_np, dtype=wp.uint8, device="cpu"),
+            wp.array(inlet_np, dtype=Real, device="cpu"),
+            wp.array(ramp_np, dtype=Real, device="cpu"),
+            wp.array(wall_np, dtype=Real, device="cpu"),
+            wp.array(om_np, dtype=Real, device="cpu"),
+            wp.array(om_np, dtype=Real, device="cpu"),
+            Real(1.0),
+            0,
+            dst,
+            force,
+            wp.array(unstable_np, dtype=wp.int32, device="cpu"),
+        ],
+        device="cpu",
+    )
+    # Because the channel wall at 0.5 precedes the cylinder at 0.75, zero force is
+    # credited to the cylinder and the incoming population reflects src[out_dir].
+    assert np.all(force.numpy() == 0)
+    assert dst.numpy()[in_dir, 1, 1, 0] > W_H[in_dir]

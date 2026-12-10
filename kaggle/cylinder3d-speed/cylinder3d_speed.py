@@ -39,7 +39,8 @@ timed = run_channel(
     steps=2000, device="cuda", monitor_stride=50,
 )
 print(json.dumps({
-    "device": str(device),
+    "device": device.name,
+    "device_alias": str(device),
     "batch_size": 1,
     "cells_across_diameter": 10,
     "steps": timed["steps"],
